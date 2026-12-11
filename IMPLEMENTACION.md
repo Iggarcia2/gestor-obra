@@ -41,9 +41,12 @@ obras/{obraId}
 - [x] Tareas, compras y comentarios en documentos independientes.
 - [x] `onSnapshot()` para tareas, compras, comentarios y datos generales.
 - [x] Persistencia offline con `enablePersistence({synchronizeTabs:true})`.
-- [x] `firestore.rules` de validación inicial abierto, con advertencia de no usarlo en producción.
-- [ ] Crear el proyecto real en Firebase Console y cargar su configuración en `firebase-config.js`.
-- [ ] Reemplazar las reglas abiertas por autenticación y reglas restrictivas antes de uso real.
+- [x] Inicio de sesión con Firebase Authentication (Google y correo/contraseña con verificación) en `js/ui/login.js`.
+- [x] `firestore.rules` restrictivas: acceso por obra según `miembros`, dueño inmutable, comentarios append-only, sin borrados de obra/compras, resto de la base cerrado.
+- [x] Compartir obra por correo desde Ayuda / Archivo (solo el dueño).
+- [x] Tests de reglas (`tests/reglas.test.mjs`) y de punta a punta en navegador (`tests/e2e.test.mjs`) contra los emuladores.
+- [ ] Crear el proyecto real en Firebase Console, cargar su configuración en `firebase-config.js` y poner `enabled: true`.
+- [ ] Publicar `firestore.rules` en el proyecto real.
 
 ## Fase 4 — Inicialización, pruebas y publicación
 
@@ -56,7 +59,8 @@ obras/{obraId}
 - [x] Verificación de las funciones de cálculo.
 - [x] Verificación de sintaxis de todos los archivos JavaScript.
 - [x] Verificación de que la plantilla externa contiene exactamente las mismas estructuras que el JSON incrustado original: 232 tareas, 27 compras y 53 campos de configuración.
-- [ ] Prueba real de concurrencia PC + celular contra Firestore, pendiente de conectar el proyecto Firebase.
+- [x] Prueba de concurrencia entre dos sesiones (dos usuarios, tiempo real) contra el emulador.
+- [ ] Prueba real PC + celular contra el proyecto Firebase, pendiente de conectarlo.
 - [ ] Publicación real en GitHub Pages, pendiente del repositorio de destino.
 
 ## Decisiones de concurrencia

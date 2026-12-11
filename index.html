@@ -32,6 +32,8 @@
       <div class="top-actions">
         <select id="projectSelect" class="project-select" title="Cambiar de obra"><option>Cargando obras…</option></select>
         <span id="storageMode" class="storage-mode"></span>
+        <span id="sessionUser" class="session-user hidden"></span>
+        <button class="btn hidden" id="logoutBtn" title="Cerrar sesión">Salir</button>
         <button class="btn" id="legendBtn" title="Ver leyenda">? Leyenda</button>
         <select id="activeUser" class="user-select" title="Usuario que registra comentarios">
           <option>Juan</option><option>Vos</option>
@@ -66,9 +68,10 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<!-- Firebase compat: se carga por CDN, pero el adaptador queda deshabilitado hasta completar firebase-config.js. -->
-<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
+<!-- Firebase compat por CDN. Se usa solo si firebase-config.js tiene enabled:true. -->
+<script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore-compat.js"></script>
 
 <!-- Scripts clásicos y secuenciales: sin bundler ni módulos ES. -->
 <script src="./js/core.js"></script>
@@ -84,6 +87,7 @@
 <script src="./js/ui/comentarios.js"></script>
 <script src="./js/ui/ayuda.js"></script>
 <script src="./js/ui/modales.js"></script>
+<script src="./js/ui/login.js"></script>
 <script src="./js/app.js"></script>
 </body>
 </html>
