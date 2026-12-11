@@ -8,6 +8,10 @@ Refactor modular del prototipo V0.3, preparado para múltiples obras, persistenc
 index.html
 .nojekyll
 firestore.rules
+firebase.json
+tests/
+  reglas.test.mjs
+  e2e.test.mjs
 css/
   estilos.css
 data/
@@ -22,6 +26,7 @@ js/
     firebase.js
     firebase-config.js
   ui/
+    login.js
     dashboard.js
     configuracion.js
     tareas.js
@@ -42,7 +47,7 @@ js/
 - `localStorage` está particionado por `obraId` y por tipo de registro.
 - Se soportan varias obras; el selector superior cambia el proyecto activo.
 - Las tareas manuales y compras nuevas usan UUID interno y un ID corto visible.
-- El adaptador Firestore está implementado pero desactivado por defecto.
+- El adaptador Firestore está implementado, con inicio de sesión (Google o correo) y reglas por obra; se activa desde `firebase-config.js`.
 - Se conserva importación/exportación JSON como respaldo.
 
 ## Uso local
@@ -72,26 +77,66 @@ Por eso crear una obra nueva no reemplaza la anterior.
 
 ## Firebase
 
-1. Crear un proyecto y una app Web en Firebase Console.
-2. Crear Cloud Firestore.
-3. Copiar el objeto de configuración de la app a `js/io/firebase-config.js`.
-4. Cambiar `enabled: false` por `enabled: true`.
-5. Publicar temporalmente las reglas de `firestore.rules` durante la etapa de validación.
-6. Abrir la app y crear una obra nueva. El seed se escribe con un `WriteBatch`.
+La app funciona en dos modos:
 
-La estructura usada es:
+- **Local** (`enabled: false` en `js/io/firebase-config.js`): todo queda en `localStorage`, sin inicio de sesión.
+- **Firestore** (`enabled: true`): se pide iniciar sesión y los datos se sincronizan en tiempo real entre dispositivos.
+
+### Activación
+
+1. En [Firebase Console](https://console.firebase.google.com): crear el proyecto, agregar una **app Web** y crear **Cloud Firestore**.
+2. **Authentication → Sign-in method**: habilitar **Google** y/o **Correo electrónico/contraseña**.
+3. **Authentication → Configuración → Dominios autorizados**: agregar el dominio donde se publica la app (por ejemplo `usuario.github.io`). `localhost` ya viene autorizado.
+4. Copiar el objeto de configuración de la app web en `js/io/firebase-config.js` y poner `enabled: true`. Con `metodosLogin` se eligen los botones que se muestran (`"google"`, `"email"`).
+5. Publicar las reglas de `firestore.rules`: pegarlas en **Firestore → Reglas**, o con la CLI:
+   ```bash
+   npx firebase-tools deploy --only firestore:rules --project TU_PROYECTO
+   ```
+6. Abrir la app e iniciar sesión. Si la cuenta no tiene obras, se crea la primera desde la plantilla con un `WriteBatch`.
+
+Los valores de `firebase-config.js` no son secretos (identifican el proyecto); la protección la dan el inicio de sesión y las reglas.
+
+### Estructura y acceso
 
 ```text
-obras/{obraId}
+obras/{obraId}            ownerUid, miembros[] (correos), nombre y metadatos
   config/general
   tareas/{taskId}
   compras/{purchaseId}
-  comentarios/{commentId}
+  comentarios/{commentId}  creadoPor = uid del autor
 ```
 
-> **Importante:** las reglas incluidas permiten lectura y escritura sin autenticación y son solamente para pruebas. Antes de usar la app con datos reales hay que implementar autenticación y reglas restrictivas.
+Reglas (`firestore.rules`):
 
-Firestore usa listeners `onSnapshot()` para tareas, compras y comentarios. La persistencia offline se activa con `enablePersistence({ synchronizeTabs: true })`.
+- Solo usuarios autenticados **con correo verificado** (con Google siempre lo está; con correo/contraseña la app envía el enlace de verificación).
+- Cada obra es visible y editable solo por los correos de `miembros`. Quien la crea queda como dueño (`ownerUid`).
+- Solo el dueño agrega o quita miembros (desde **Ayuda / Archivo → Compartir obra**) y no puede quitarse a sí mismo. `ownerUid` no se puede cambiar.
+- Los comentarios son de solo agregado y deben ir firmados con el `uid` de quien los escribe.
+- No se borran obras, compras ni la configuración desde el cliente. Cualquier otra ruta de la base está cerrada.
+
+Firestore usa listeners `onSnapshot()` para la obra, configuración, tareas, compras y comentarios. La persistencia offline se activa con `enablePersistence({ synchronizeTabs: true })`; al cerrar sesión se borra esa caché local para que otra cuenta del mismo equipo no vea datos ajenos.
+
+### Desarrollo con emuladores
+
+Con Java instalado se puede probar todo sin tocar el proyecto real. En `firebase-config.js` poner `enabled: true`, descomentar `emuladores`, usar `projectId: "demo-gestor-obra"` y `apiKey: "demo-key"`, y correr desde la raíz:
+
+```bash
+npx firebase-tools emulators:start --project demo-gestor-obra
+```
+
+## Tests
+
+Los tests corren contra los emuladores de Firebase (requieren Java 21+):
+
+```bash
+cd tests
+npm install
+npm test             # reglas + prueba de punta a punta en Chromium
+npm run test:reglas  # solo las reglas
+```
+
+- `tests/reglas.test.mjs`: 19 casos sobre `firestore.rules` (acceso sin sesión, correo sin verificar, usuarios ajenos, membresía, comentarios append-only, seed en batch, intentos de escalar privilegios).
+- `tests/e2e.test.mjs`: abre la app real en Chromium con Playwright, crea una cuenta, verifica el correo, genera la obra, edita, comparte con otro usuario y comprueba la sincronización en tiempo real; también confirma que el modo local sigue funcionando. Necesita Playwright con Chromium (`npm i -g playwright && npx playwright install chromium`); si no está, se saltea.
 
 ## GitHub Pages
 

@@ -1,0 +1,14 @@
+{
+  "name": "gestor-obra-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../firebase.json --project demo-gestor-obra --only firestore,auth \"node --test --test-concurrency=1 reglas.test.mjs e2e.test.mjs\"",
+    "test:reglas": "firebase emulators:exec --config ../firebase.json --project demo-gestor-obra --only firestore \"node --test reglas.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0",
+    "firebase-tools": "^15.39.0"
+  }
+}

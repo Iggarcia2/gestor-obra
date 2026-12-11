@@ -96,6 +96,10 @@ function wireUi(){
   $("#openBtn").addEventListener("click",openProjectFile);
   $("#saveBtn").addEventListener("click",saveProject);
   $("#backupBtn").addEventListener("click",downloadProject);
+  $("#logoutBtn").addEventListener("click",async()=>{
+    if(dirty && !confirm("Hay cambios sincronizándose. ¿Cerrar sesión igual?"))return;
+    try{await Repositorio.cerrarSesion();}catch(err){alert("No se pudo cerrar sesión: "+err.message);}
+  });
   $("#fileFallback").addEventListener("change",async e=>{
     const f=e.target.files[0];if(!f)return;
     try{await loadProjectJson(await f.text());toast("JSON importado");}catch(err){alert("No se pudo abrir el JSON: "+err.message);}
@@ -116,6 +120,7 @@ function wireUi(){
 async function bootstrap(){
   wireUi();
   let loaded=await Repositorio.inicializar();
+  renderSesion();
   if(!loaded){
     const template=await cargarPlantillaObra();
     const name=template?.project?.name||"Vivienda piloto";

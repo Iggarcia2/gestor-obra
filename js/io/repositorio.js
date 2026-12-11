@@ -152,6 +152,24 @@ window.Repositorio = (()=>{
       return loaded;
     },
     modo(){return mode;},
+    usuario(){return adapter.usuario?.()||null;},
+    esDueno(){const u=this.usuario();return !!(u && project?.project?.ownerUid===u.uid);},
+    miembros(){return [...(project?.project?.miembros||[])];},
+    async cerrarSesion(){
+      if(!adapter.cerrarSesion)return;
+      await adapter.cerrarSesion();
+      location.reload();
+    },
+    async agregarMiembro(email){
+      const e=await adapter.agregarMiembro(obraId(),email).catch(fail);
+      const set=new Set(project.project.miembros||[]);set.add(e);project.project.miembros=[...set];
+      return e;
+    },
+    async quitarMiembro(email){
+      await adapter.quitarMiembro(obraId(),email).catch(fail);
+      const e=String(email).trim().toLowerCase();
+      project.project.miembros=(project.project.miembros||[]).filter(x=>x!==e);
+    },
     nombre(){return adapter.nombre||mode;},
     async listarObras(){return adapter.listarObras().catch(fail);},
     async cambiarObra(id){

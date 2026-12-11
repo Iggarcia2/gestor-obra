@@ -1,11 +1,105 @@
 rules_version = '2';
+
+// Reglas de Gestor de Obra.
+//
+// Modelo de acceso:
+// - Solo usuarios autenticados con correo verificado (Google lo verifica
+//   siempre; con correo/contraseña hay que confirmar el enlace recibido).
+// - Cada obra (obras/{obraId}) tiene:
+//     ownerUid : uid de quien la creó (no se puede cambiar).
+//     miembros : lista de correos en minúscula con acceso total a la obra.
+// - Solo el dueño puede modificar `miembros` y nunca puede quitarse a sí mismo.
+// - Los miembros leen y escriben config, tareas y compras.
+// - Los comentarios son de solo agregado: no se editan ni se borran.
+// - Las obras no se borran desde el cliente (evita subcolecciones huérfanas).
+// - Todo lo que no está permitido explícitamente queda denegado.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /obras/{obraId}/{document=**} {
-      allow read, write: if true;
+
+    function autenticado() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
     }
+    function miEmail() {
+      return request.auth.token.email;
+    }
+    function obraPath(obraId) {
+      return /databases/$(database)/documents/obras/$(obraId);
+    }
+    function esMiembro(data) {
+      return autenticado() && data.miembros is list && miEmail() in data.miembros;
+    }
+    // Lectura de subcolecciones: membresía según el estado actual de la obra.
+    function miembroDe(obraId) {
+      return esMiembro(get(obraPath(obraId)).data);
+    }
+    // Escritura de subcolecciones: membresía según el estado posterior a la
+    // escritura. Permite crear la obra y sus documentos en un mismo WriteBatch.
+    function miembroDespuesDe(obraId) {
+      return esMiembro(getAfter(obraPath(obraId)).data);
+    }
+    function miembrosValidos(data) {
+      return data.miembros is list
+        && data.miembros.size() >= 1
+        && data.miembros.size() <= 50
+        && miEmail() in data.miembros;
+    }
+    function camposCambiados() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     match /obras/{obraId} {
-      allow read, write: if true;
+      // get de una obra inexistente se permite para poder saber si un id está libre.
+      allow get: if autenticado() && (resource == null || esMiembro(resource.data));
+      // list solo funciona con where('miembros', 'array-contains', email).
+      allow list: if autenticado() && miEmail() in resource.data.miembros;
+
+      allow create: if autenticado()
+        && request.resource.data.ownerUid == request.auth.uid
+        && miembrosValidos(request.resource.data);
+
+      allow update: if esMiembro(resource.data)
+        && !camposCambiados().hasAny(['ownerUid'])
+        && (
+          // Dueño: puede administrar miembros, pero siempre sigue incluido.
+          (resource.data.ownerUid == request.auth.uid && miembrosValidos(request.resource.data))
+          // Resto de miembros: cualquier campo salvo la lista de miembros.
+          || !camposCambiados().hasAny(['miembros'])
+        );
+
+      allow delete: if false;
+
+      match /config/{docId} {
+        allow read: if miembroDe(obraId);
+        allow create, update: if docId == 'general' && miembroDespuesDe(obraId);
+        allow delete: if false;
+      }
+
+      match /tareas/{tareaId} {
+        allow read: if miembroDe(obraId);
+        allow create, update, delete: if miembroDespuesDe(obraId);
+      }
+
+      match /compras/{compraId} {
+        allow read: if miembroDe(obraId);
+        allow create, update: if miembroDespuesDe(obraId);
+        allow delete: if false;
+      }
+
+      match /comentarios/{comentarioId} {
+        allow read: if miembroDe(obraId);
+        allow create: if miembroDespuesDe(obraId)
+          && request.resource.data.creadoPor == request.auth.uid
+          && (!('text' in request.resource.data)
+              || (request.resource.data.text is string && request.resource.data.text.size() <= 20000));
+        allow update, delete: if false;
+      }
+    }
+
+    // Cualquier otra ruta queda cerrada.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
