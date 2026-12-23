@@ -90,7 +90,6 @@ function irAPagina(page){
   $$(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
   $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
   if(page==="gantt"&&project)renderGantt();
-  if(page==="purchases"&&project)reordenarCompras();
 }
 
 function wireUi(){

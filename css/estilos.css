@@ -73,6 +73,7 @@ button{cursor:pointer}
 .compra-estado.estado-pedido{background:var(--blue-bg);color:var(--blue)}
 .compra-estado.estado-recibido{background:var(--ok);color:#fff}
 .compra-estado.estado-nova{background:var(--intrinsic);color:var(--muted)}
+.compra-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.compra-filtros select{padding:8px 9px;border-radius:8px;max-width:100%}.compra-filtros span{font-size:12px;color:var(--muted)}
 .quick-owner{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 8px;font-size:12px;min-width:84px}
 .quick-status{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 28px 6px 8px;font-size:12px;font-weight:650;min-width:150px}
 .quick-status.status-blocked{background:var(--danger-bg);border-color:#efb5af;color:var(--danger)}

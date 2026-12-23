@@ -170,6 +170,7 @@ function setProject(nextProject){
   ordenarTareas(project.tasks);
   filters=filtrosVacios();
   taskPage=1;
+  filtroCompras={paquete:"",estado:""};
   currentFileHandle=null;
   const u=$("#activeUser"); if(u)u.value=persona;
 }

@@ -403,16 +403,22 @@ test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, a
   assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
 });
 
-test("al cambiar el paquete de una compra la fila no salta", {skip}, async t => {
+test("las compras siguen el orden de la obra y se filtran por paquete y estado", {skip}, async t => {
   const page = await abrir(t);
   await irA(page, "purchases");
-  const orden = () => page.$$eval("#page-purchases [data-compra]", e => e.map(x => x.dataset.compra));
-  const antes = await orden();
-  await page.selectOption(`#page-purchases tr:has([data-compra="${antes[2]}"]) .compra-paquete`, "17 Exteriores");
-  assert.deepEqual(await orden(), antes);
-  // Al volver a entrar ya aparece en su paquete.
-  await irA(page, "dashboard"); await irA(page, "purchases");
-  const despues = await orden();
-  assert.notEqual(despues.indexOf(antes[2]), 2);
-  assert.equal(despues.length, antes.length);
+  const filas = () => page.$$eval("#page-purchases .compra-paquete", e => e.map(x => x.value));
+  const enOrden = async () => { const f = await filas(); assert.deepEqual(f, [...f].sort()); return f; };
+  const total = (await enOrden()).length;
+  const id = await page.$eval("#page-purchases [data-compra]", e => e.dataset.compra);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-paquete`, "17 Exteriores");
+  await enOrden();
+  await page.selectOption('[data-filtro-compra="paquete"]', "17 Exteriores");
+  assert.deepEqual([...new Set(await filas())], ["17 Exteriores"]);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-estado`, "Pedido");
+  await page.selectOption('[data-filtro-compra="estado"]', "Pedido");
+  assert.equal((await filas()).length, 1);
+  await page.click("#page-purchases .page-head .primary");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
+  await page.click("#page-purchases .compra-filtros button");
+  assert.equal((await filas()).length, total + 1);
 });
