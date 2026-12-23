@@ -97,7 +97,7 @@ function wireUi(){
   $("#modalBackdrop").addEventListener("click",e=>{if(e.target===$("#modalBackdrop"))closeModal();});
   $$(".nav button").forEach(b=>b.addEventListener("click",()=>irAPagina(b.dataset.page)));
   ["online","offline"].forEach(ev=>window.addEventListener(ev,()=>{if(dirty)markDirty();}));
-  $("#activeUser").addEventListener("change",async e=>{project.project.activeUser=e.target.value;markDirty();enSegundoPlano(Repositorio.guardarMeta({activeUser:e.target.value}));});
+  $("#activeUser").addEventListener("change",e=>verComo(e.target.value));
   $("#projectSelect").addEventListener("change",e=>switchProject(e.target.value));
   $("#newBtn").addEventListener("click",createNewProject);
   $("#openBtn").addEventListener("click",openProjectFile);

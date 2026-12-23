@@ -242,6 +242,12 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   assert.equal(await leer(obraA), "Ambos");
   assert.equal(await a.$eval("#projectSelect", e => e.value), obraNueva);
 
+  // El selector de arriba es de cada equipo: no viaja a la obra compartida.
+  await a.selectOption("#activeUser", "Igna");
+  await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+  const activo = await admin(f => getDoc(doc(f, "obras", obraNueva)).then(s => s.data().activeUser));
+  assert.notEqual(activo, "Igna");
+
   // 10) Cerrar sesión vuelve al login.
   await a.click("#logoutBtn");
   await a.waitForSelector("#loginOverlay #loginEmail", {timeout: 15000});

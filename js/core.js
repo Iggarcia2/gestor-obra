@@ -73,6 +73,26 @@ function pintarObra(){
   if(opcion && !opcion.textContent.includes(" · "))opcion.textContent=project.project.name||"Proyecto";
 }
 
+// El selector de arriba: de quién son las tareas que se ven. Se recuerda en cada
+// equipo y no en la obra, que es compartida: elegir acá no le cambia la vista a nadie más.
+const PERSONA_KEY = `${STORAGE_PREFIX}.persona`;
+let persona = localStorage.getItem(PERSONA_KEY);
+if(!PERSONAS.includes(persona)) persona="Ambos";
+// «Ambos» muestra todo; Juan o Igna ven las suyas, las compartidas y las que no tienen responsable.
+const esDeLaPersona = t => persona==="Ambos" || !t.owner || t.owner===persona || t.owner==="Ambos";
+const avisoPersona = () => persona==="Ambos" ? "" :
+  `<button class="btn vista-chip" onclick="verComo('Ambos')">Solo las tareas de <b>${persona}</b> y de Ambos · Ver todas ✕</button>`;
+function verComo(nombre){
+  persona=PERSONAS.includes(nombre)?nombre:"Ambos";
+  localStorage.setItem(PERSONA_KEY,persona);
+  const u=$("#activeUser"); if(u)u.value=persona;
+  taskPage=1;renderDashboard();renderTasks();
+}
+
+// «HºAº» se muestra escrito completo. Los datos guardados no cambian: el nombre
+// del paquete es la clave con la que se agrupan tareas, compras y pesos.
+const legible = s => String(s??"").replace(/\s*H[º°]\s?A[º°]/g," de hormigón armado");
+
 function emptyProject(){
   return {
     schemaVersion:"0.2",
@@ -144,7 +164,7 @@ function setProject(nextProject){
   filters=filtrosVacios();
   taskPage=1;
   currentFileHandle=null;
-  const u=$("#activeUser"); if(u)u.value=project.project.activeUser||"Juan";
+  const u=$("#activeUser"); if(u)u.value=persona;
 }
 
 function textoPendiente(){
@@ -242,7 +262,7 @@ const VISTAS_TAREAS = {
   sinfecha:{titulo:"Sin fecha",test:t=>isApplicable(t)&&!terminada(t)&&!t.targetDate},
   adefinir:{titulo:"Por definir si aplican",test:t=>t.applies==="A definir"&&t.status!=="No aplica"}
 };
-function tareasDeVista(v){return project.tasks.filter(VISTAS_TAREAS[v].test);}
+function tareasDeVista(v){return project.tasks.filter(t=>esDeLaPersona(t)&&VISTAS_TAREAS[v].test(t));}
 function packageStats(){
   return project.packages.map(p=>{
     const ts=project.tasks.filter(t=>t.package===p.name && isApplicable(t));
@@ -280,7 +300,7 @@ function renderAll(){
 }
 function renderTop(){
   pintarObra();
-  const u=$("#activeUser"); if(u)u.value=project?.project?.activeUser||"Juan";
+  const u=$("#activeUser"); if(u)u.value=persona;
   const p=$("#projectSelect"); if(p && project?.project?.id)p.value=project.project.id;
   const m=$("#storageMode"); if(m && window.Repositorio)m.textContent=Repositorio.nombre();
 }

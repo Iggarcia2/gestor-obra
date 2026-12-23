@@ -4,7 +4,7 @@ function renderDashboard(){
   const el=$("#page-dashboard"); if(!el)return;
   const applicable=project.tasks.filter(isApplicable);
   const v=Object.fromEntries(Object.keys(VISTAS_TAREAS).map(k=>[k,tareasDeVista(k)]));
-  const sinTerminar=applicable.filter(t=>!terminada(t)).length;
+  const sinTerminar=applicable.filter(t=>!terminada(t)&&esDeLaPersona(t)).length;
   const purchases30=project.purchases.filter(p=>{
     if(["Recibido","Cancelado"].includes(p.status)||p.arrived==="Sí")return false;
     const s=purchaseStartDate(p); if(!s)return false; const d=daysBetween(todayISO(),s); return d<=30;
@@ -23,6 +23,7 @@ function renderDashboard(){
 
   el.innerHTML=`
   <div class="page-head"><div><h2>Dashboard</h2><p>Qué necesita atención y qué sigue. Tocá un número para ver el detalle.</p></div></div>
+  ${avisoPersona()}
   <div class="kpis">
     ${kpi("Atrasadas",v.atrasadas.length,"verVista('atrasadas')","alerta")}
     ${kpi("Hoy y próximos 7 días",v.semana.length,"verVista('semana')")}
@@ -36,14 +37,14 @@ function renderDashboard(){
     <div class="columna">
       ${v.atrasadas.length?lista("Atrasadas","atrasadas",t=>`Era para el ${fmtDate(t.targetDate)} · ${quien(t)}`,""):""}
       ${lista("En curso","curso",t=>`${t.targetDate?`Para el ${fmtDate(t.targetDate)} · `:""}${quien(t)}`,"Ninguna tarea en curso.")}
-      ${lista("Lo que sigue","siguen",t=>`${esc(t.package)} · ${quien(t)}`,"No quedan tareas pendientes.")}
+      ${lista("Lo que sigue","siguen",t=>`${esc(legible(t.package))} · ${quien(t)}`,"No quedan tareas pendientes.")}
     <div class="card pad">
       <div class="progress-title"><div><div class="label">PROGRESO GENERAL PONDERADO</div><strong>${progress>0&&progress<10?progress.toFixed(1).replace(".",",")+"%":pct(progress)}</strong></div><span class="badge pending">${applicable.filter(terminada).length}/${applicable.length} tareas terminadas</span></div>
       <div class="progress-wrap"><div class="progress-bar" style="width:${Math.min(100,progress)}%"></div></div>
       <div class="footer-note">El peso se define por paquete. Dentro de cada paquete, el avance se calcula con tareas aplicables terminadas.</div>
       <div class="table-wrap" style="margin-top:14px;max-height:430px">
        <table><thead><tr><th>Paquete</th><th>Peso</th><th>Avance</th><th>Contribución</th></tr></thead><tbody>
-       ${pk.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.weight}%</td><td><div style="display:flex;align-items:center;gap:7px"><div class="progress-wrap" style="width:110px;height:12px"><div class="progress-bar" style="width:${p.progress}%"></div></div>${pct(p.progress)}</div></td><td>${p.contribution.toFixed(1)}%</td></tr>`).join("")}
+       ${pk.map(p=>`<tr><td>${esc(legible(p.name))}</td><td>${p.weight}%</td><td><div style="display:flex;align-items:center;gap:7px"><div class="progress-wrap" style="width:110px;height:12px"><div class="progress-bar" style="width:${p.progress}%"></div></div>${pct(p.progress)}</div></td><td>${p.contribution.toFixed(1)}%</td></tr>`).join("")}
        </tbody></table>
       </div>
     </div>

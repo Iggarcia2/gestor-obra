@@ -44,9 +44,11 @@
         <span id="storageMode" class="storage-mode"></span>
         <span id="sessionUser" class="session-user hidden"></span>
         <button class="btn hidden" id="logoutBtn" title="Cerrar sesión">Salir</button>
-        <select id="activeUser" class="user-select" title="Usuario que registra comentarios">
-          <option>Juan</option><option>Igna</option><option>Ambos</option>
-        </select>
+        <label class="ver-de">Ver tareas de
+          <select id="activeUser" class="user-select" title="Filtra las tareas y firma los comentarios">
+            <option>Juan</option><option>Igna</option><option selected>Ambos</option>
+          </select>
+        </label>
         <button class="btn" id="newBtn">Nueva obra</button>
         <button class="btn" id="openBtn">Abrir JSON</button>
         <button class="btn primary" id="saveBtn">Guardar</button>

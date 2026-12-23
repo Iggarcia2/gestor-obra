@@ -7,7 +7,7 @@ function renderPurchases(){
  <div class="alert warn" style="margin-bottom:12px"><strong>Objetivo:</strong> mirar las compras con tiempo. Cargá el plazo real del proveedor cuando lo conozcas.</div>
  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Elemento</th><th>Paquete</th><th>Necesario</th><th>Plazo</th><th>Margen</th><th>Iniciar gestión</th><th>Alerta</th><th>Estado</th><th>Responsable</th><th>Llegó</th></tr></thead><tbody>
  ${project.purchases.map(p=>{const start=purchaseStartDate(p),a=purchaseAlert(p);return`<tr>
-  <td class="cell-intrinsic">${esc(purchaseDisplayId(p))}</td><td class="cell-intrinsic"><b>${esc(p.item)}</b></td><td class="cell-intrinsic">${esc(p.package)}</td>
+  <td class="cell-intrinsic">${esc(purchaseDisplayId(p))}</td><td class="cell-intrinsic"><b>${esc(p.item)}</b></td><td class="cell-intrinsic">${esc(legible(p.package))}</td>
   <td class="cell-editable"><input style="width:125px" type="date" value="${esc(p.neededDate||"")}" onchange="updatePurchase('${p.id}','neededDate',this.value)"></td>
   <td class="cell-editable"><input style="width:65px" type="number" value="${esc(p.leadDays??"")}" onchange="updatePurchase('${p.id}','leadDays',this.value)"></td>
   <td class="cell-editable"><input style="width:65px" type="number" value="${esc(p.bufferDays??"")}" onchange="updatePurchase('${p.id}','bufferDays',this.value)"></td>

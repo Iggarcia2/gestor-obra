@@ -27,14 +27,16 @@ async function updateTaskStatusQuick(id,value){
 function updateTaskOwnerQuick(id,value){
   enSegundoPlano(Repositorio.actualizarTarea(id,{owner:value}));
   renderDashboard();renderTasks();
+  const t=project.tasks.find(x=>x.id===id);
+  if(t&&!esDeLaPersona(t))toast(`${taskDisplayId(t)} pasó a ${value}: sale de las tareas de ${persona}.`);
 }
 function tareasFiltradas(){
  const q=filters.q.trim().toLowerCase(), vista=VISTAS_TAREAS[filters.vista];
  return project.tasks.filter(t=>
-   (!q || [taskDisplayId(t),t.id,t.name,t.package,t.subpackage,t.currentComment].some(v=>String(v||"").toLowerCase().includes(q)))
+   (!q || [taskDisplayId(t),t.id,t.name,t.package,legible(t.package),t.subpackage,t.currentComment].some(v=>String(v||"").toLowerCase().includes(q)))
     &&(!filters.package||t.package===filters.package)&&(!filters.status||t.status===filters.status)
     &&(!filters.owner||t.owner===filters.owner)&&(!filters.zone||t.zone===filters.zone)
-    &&(!vista||vista.test(t)));
+    &&(!vista||vista.test(t))&&esDeLaPersona(t));
 }
 // El buscador y los filtros se crean una sola vez y después solo se actualiza la
 // lista: si se redibujaran, el campo perdería el cursor con cada letra.
@@ -60,12 +62,12 @@ function renderTaskFilters(){
  const opciones={package:["Todos los paquetes",uniqueTask("package")],status:["Todos los estados",STATUSES],owner:["Responsable",uniqueTask("owner")],zone:["Ambiente / zona",uniqueTask("zone")]};
  Object.entries(opciones).forEach(([k,[todos,valores]])=>{
   const sel=$(`[data-filtro="${k}"]`);
-  const html=`<option value="">${todos}</option>`+valores.map(v=>`<option value="${esc(v)}">${esc(k==="status"?etiquetaEstado(v):v)}</option>`).join("");
+  const html=`<option value="">${todos}</option>`+valores.map(v=>`<option value="${esc(v)}">${esc(k==="status"?etiquetaEstado(v):legible(v))}</option>`).join("");
   if(sel.dataset.html!==html){sel.innerHTML=html;sel.dataset.html=html;}
   sel.value=filters[k];
  });
  const vista=VISTAS_TAREAS[filters.vista];
- $("#taskVista").innerHTML=vista?`<button class="btn vista-chip" onclick="setTaskFilter('vista','')">Mostrando: <b>${esc(vista.titulo)}</b> · Ver todas ✕</button>`:"";
+ $("#taskVista").innerHTML=avisoPersona()+(vista?`<button class="btn vista-chip" onclick="setTaskFilter('vista','')">Mostrando: <b>${esc(vista.titulo)}</b> · Ver todas ✕</button>`:"");
 }
 let arrastrando=null, listaPendiente=false;
 function renderTaskList(){
@@ -83,7 +85,7 @@ function renderTaskList(){
    <button title="Bajar" aria-label="Bajar ${cod}" ${n===list.length-1?"disabled":""} onclick="moverUnLugar('${t.id}',1)">▼</button>
    <button title="Mover a…" aria-label="Mover ${cod} a otro lugar" onclick="openMover('${t.id}')">⇅</button>
   </div><button class="insertar" title="Insertar una tarea después de ${cod}" aria-label="Insertar una tarea después de ${cod}" onclick="openNewTask('${t.id}','despues')">+</button></td>
-  <td class="cell-intrinsic nowrap"><b>${cod}</b></td><td class="cell-intrinsic">${esc(t.package)}</td><td class="cell-intrinsic">${esc(t.name)}</td>
+  <td class="cell-intrinsic nowrap"><b>${cod}</b></td><td class="cell-intrinsic">${esc(legible(t.package))}</td><td class="cell-intrinsic">${esc(t.name)}</td>
   <td class="cell-editable">${esc(t.zone||"—")}</td><td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-owner" aria-label="Responsable de ${cod}" onchange="updateTaskOwnerQuick('${t.id}',this.value)">${t.owner?"":'<option selected value="">—</option>'}${opcionesPersona(t.owner)}</select></td><td class="cell-editable">${fmtDate(t.targetDate)}</td>
   <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${opcionesEstado(t.status)}</select></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
   <td class="cell-computed">${r.ok?'<span class="badge ready">Sí</span>':`<span class="badge pending">No</span>`}</td></tr>`}).join("")||'<tr><td colspan="10" class="empty">No hay resultados.</td></tr>'}
@@ -139,7 +141,11 @@ function moverUnLugar(id,d){
 // Lleva la lista a la página de la tarea y la resalta.
 function mostrarTarea(id){
  let n=tareasFiltradas().findIndex(t=>t.id===id);
- if(n<0){filters=filtrosVacios();n=project.tasks.findIndex(t=>t.id===id);}
+ if(n<0){
+  filters=filtrosVacios();
+  const t=project.tasks.find(x=>x.id===id); if(t&&!esDeLaPersona(t))verComo("Ambos");
+  n=tareasFiltradas().findIndex(t=>t.id===id);
+ }
  taskPage=Math.floor(n/taskPageSize)+1;
  renderTasks();
  const fila=$$("#taskList tr[data-id]").find(x=>x.dataset.id===id);
@@ -149,7 +155,7 @@ function openMover(id){
  const t=project.tasks.find(x=>x.id===id); if(!t)return;
  $("#modalTitle").textContent=`Mover ${taskDisplayId(t)} · ${t.name}`;
  $("#modalBody").innerHTML=`<form id="moverForm" class="mover-form" onsubmit="event.preventDefault()">
-  <div class="field"><label for="moverPaquete">Paquete</label><select id="moverPaquete" onchange="opcionesMover('${t.id}')">${project.packages.map(p=>`<option value="${esc(p.name)}" ${p.name===t.package?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>
+  <div class="field"><label for="moverPaquete">Paquete</label><select id="moverPaquete" onchange="opcionesMover('${t.id}')">${project.packages.map(p=>`<option value="${esc(p.name)}" ${p.name===t.package?"selected":""}>${esc(legible(p.name))}</option>`).join("")}</select></div>
   <div class="field"><label for="moverDespues">Ubicar</label><select id="moverDespues"></select></div>
  </form>`;
  $("#modalActions").innerHTML=`<button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="confirmarMover('${t.id}')">Mover</button>`;
@@ -199,7 +205,7 @@ function wireArrastre(cont){
 }
 
 function selectHtml(name,value,options,cls=""){
- return `<select name="${name}" class="${cls}">${options.map(o=>`<option ${String(value)===String(o)?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+ return `<select name="${name}" class="${cls}">${options.map(o=>`<option value="${esc(o)}" ${String(value)===String(o)?"selected":""}>${esc(legible(o))}</option>`).join("")}</select>`;
 }
 function inputHtml(name,value,type="text"){return `<input name="${name}" type="${type}" value="${esc(value??"")}">`;}
 function openTask(id){
@@ -217,7 +223,7 @@ function openTaskForm(t,nueva=false){
   <div class="field readonly"><label>Origen</label><div class="readonly-box">${esc(t.origin)}</div></div>
   <div class="field"><label>Evaluar para plantilla futura</label>${selectHtml("evaluateForTemplate",t.evaluateForTemplate||"No",YESNO)}</div>
 
-  <div class="field ${manual?"":"readonly"}"><label>Paquete (Nivel 1)</label>${manual?selectHtml("package",t.package||"",project.packages.map(p=>p.name)): `<div class="readonly-box">${esc(t.package)}</div>`}</div>
+  <div class="field ${manual?"":"readonly"}"><label>Paquete (Nivel 1)</label>${manual?selectHtml("package",t.package||"",project.packages.map(p=>p.name)): `<div class="readonly-box">${esc(legible(t.package))}</div>`}</div>
   <div class="field ${manual?"":"readonly"}"><label>Subpaquete (Nivel 2)</label>${manual?inputHtml("subpackage",t.subpackage):`<div class="readonly-box">${esc(t.subpackage||"")}</div>`}</div>
   <div class="field ${manual?"":"readonly"}"><label>Tipo</label>${manual?selectHtml("type",t.type||"Ejecución",["Ejecución","Definición","💡 Decidir","Gestión / Resolver","Control ⚠️","Compra / Material","Espera / Secado","Limpieza / Preparación"]):`<div class="readonly-box">${esc(t.type)}</div>`}</div>
 
@@ -254,7 +260,7 @@ function openTaskForm(t,nueva=false){
  if(nueva){const n=$("#taskForm [name=name]");n.focus();n.select();}
 }
 function historialHtml(id){
- return taskComments(id).map(c=>`<div class="comment"><div class="meta">${fmtDate((c.date||"").slice(0,10))} · ${esc(c.author)} · ${esc(c.package||"")}</div>${esc(c.text)}</div>`).join("")||'<div class="empty">Sin comentarios.</div>';
+ return taskComments(id).map(c=>`<div class="comment"><div class="meta">${fmtDate((c.date||"").slice(0,10))} · ${esc(c.author)} · ${esc(legible(c.package))}</div>${esc(c.text)}</div>`).join("")||'<div class="empty">Sin comentarios.</div>';
 }
 function leerFicha(t){
  const f=new FormData($("#taskForm"));
@@ -306,7 +312,7 @@ async function deleteTask(id){
 async function addCommentToTask(id){
  const area=$("#newTaskComment"), text=area?.value.trim(); if(!text)return;
  const t=project.tasks.find(x=>x.id===id);
- const c={id:uid(),date:nowISO(),author:project.project.activeUser||"Juan",taskId:id,taskDisplayId:taskDisplayId(t),package:t?.package||"",text};
+ const c={id:uid(),date:nowISO(),author:persona,taskId:id,taskDisplayId:taskDisplayId(t),package:t?.package||"",text};
  enSegundoPlano(Repositorio.agregarComentario(c));
  area.value=""; $("#taskComments").innerHTML=historialHtml(id); renderComments(); toast("Comentario agregado");
 }

@@ -309,3 +309,43 @@ test("la obra abierta se ve grande y cada obra tiene su color", {skip}, async t 
   await page.evaluate(() => window.scrollTo(0, 2000));
   assert.equal(await page.$eval("#projectSelect", e => e.getBoundingClientRect().top > 0 && e.getBoundingClientRect().bottom < 120), true);
 });
+
+test("el selector de arriba filtra las tareas y el dashboard, y se recuerda", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.selectOption(`${fila("T-001")} .quick-owner`, "Juan");
+  await page.selectOption(`${fila("T-002")} .quick-owner`, "Igna");
+  await page.selectOption("#activeUser", "Igna");
+  assert.deepEqual((await codigos(page)).slice(0, 2), ["T-002", "T-003"]);
+  assert.match(await page.textContent("#taskVista"), /Solo las tareas de Igna/);
+  await irA(page, "dashboard");
+  assert.match(await page.textContent("#page-dashboard"), /213 de 213 tareas sin terminar/);
+  await page.reload(); await listo(page);
+  assert.equal(await page.inputValue("#activeUser"), "Igna");
+  await irA(page, "tasks");
+  assert.equal((await codigos(page))[0], "T-002");
+  // Al pasarle una tarea a la otra persona, sale de la lista.
+  await page.selectOption(`${fila("T-003")} .quick-owner`, "Juan");
+  assert.ok(!(await codigos(page)).includes("T-003"));
+  await page.click("#taskVista button");
+  assert.equal(await page.inputValue("#activeUser"), "Ambos");
+  assert.equal((await codigos(page))[0], "T-001");
+});
+
+test("«HºAº» se ve como «hormigón armado» sin cambiar lo guardado", {skip}, async t => {
+  const page = await abrir(t);
+  const id = await page.evaluate(() => project.tasks.find(x => x.package.startsWith("04")).id);
+  for (const pagina of ["dashboard", "config", "tasks", "gantt", "purchases"]) {
+    await irA(page, pagina);
+    assert.doesNotMatch(await page.textContent(`#page-${pagina}`), /H[º°]/, pagina);
+  }
+  await irA(page, "gantt");
+  assert.match(await page.textContent("#page-gantt"), /04 Estructura de hormigón armado/);
+  await irA(page, "tasks");
+  await page.fill("#taskSearch", "hormigón armado");
+  assert.ok((await codigos(page)).length > 0);
+  await page.evaluate(x => openTask(x), id);
+  assert.doesNotMatch(await page.textContent("#modalBody"), /H[º°]/);
+  await page.click("#modalActions .primary");
+  assert.equal(await page.evaluate(x => project.tasks.find(y => y.id === x).package, id), "04 Estructura HºAº");
+});
