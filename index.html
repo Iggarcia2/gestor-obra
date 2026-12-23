@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gestor de Obra V0.4</title>
+<meta name="color-scheme" content="light">
+<title>Gestor de Obra V0.5</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="./css/estilos.css">
@@ -13,17 +14,23 @@
   <aside class="sidebar">
     <div class="brand">
       <h1>Gestor de Obra</h1>
-      <small>V0.4 · multiobra</small>
+      <small>V0.5 · multiobra</small>
     </div>
     <nav class="nav">
       <button data-page="dashboard" class="active">▦ Dashboard</button>
       <button data-page="config">⚙ Configuración</button>
       <button data-page="tasks">✓ Tareas</button>
+      <button data-page="gantt">▥ Gantt</button>
       <button data-page="purchases">⏳ Compras</button>
       <button data-page="calculators">▤ Rendimientos</button>
       <button data-page="comments">☰ Comentarios</button>
       <button data-page="help">? Ayuda / Archivo</button>
     </nav>
+    <div class="legend" aria-label="Qué significa cada color">
+      <div class="legend-line" title="Datos que se pueden modificar"><span class="swatch" style="background:var(--editable)"></span>Editable</div>
+      <div class="legend-line" title="Información de la plantilla"><span class="swatch" style="background:var(--intrinsic)"></span>De plantilla</div>
+      <div class="legend-line" title="Lo calcula el sistema"><span class="swatch" style="background:var(--computed)"></span>Automático</div>
+    </div>
   </aside>
   <main class="main">
     <header class="topbar">
@@ -36,7 +43,6 @@
         <span id="storageMode" class="storage-mode"></span>
         <span id="sessionUser" class="session-user hidden"></span>
         <button class="btn hidden" id="logoutBtn" title="Cerrar sesión">Salir</button>
-        <button class="btn" id="legendBtn" title="Ver leyenda">? Leyenda</button>
         <select id="activeUser" class="user-select" title="Usuario que registra comentarios">
           <option>Juan</option><option>Vos</option>
         </select>
@@ -53,6 +59,7 @@
       <section id="page-dashboard" class="page active"></section>
       <section id="page-config" class="page"></section>
       <section id="page-tasks" class="page"></section>
+      <section id="page-gantt" class="page"></section>
       <section id="page-purchases" class="page"></section>
       <section id="page-calculators" class="page"></section>
       <section id="page-comments" class="page"></section>
@@ -78,12 +85,14 @@
 <!-- Scripts clásicos y secuenciales: sin bundler ni módulos ES. -->
 <script src="./js/core.js"></script>
 <script src="./js/calculos/rendimientos.js"></script>
+<script src="./js/calculos/referencias.js"></script>
 <script src="./js/io/firebase-config.js"></script>
 <script src="./js/io/firebase.js"></script>
 <script src="./js/io/repositorio.js"></script>
 <script src="./js/ui/dashboard.js"></script>
 <script src="./js/ui/configuracion.js"></script>
 <script src="./js/ui/tareas.js"></script>
+<script src="./js/ui/cronograma.js"></script>
 <script src="./js/ui/compras.js"></script>
 <script src="./js/ui/rendimientos.js"></script>
 <script src="./js/ui/comentarios.js"></script>

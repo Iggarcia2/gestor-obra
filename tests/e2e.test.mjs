@@ -167,7 +167,12 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   await a.click("#shareForm button[type=submit]");
   await a.waitForFunction(e => document.querySelector("#shareCard").textContent.includes(e), BETO.email);
   if (process.env.CAPTURAS) await (await a.$("#shareCard")).screenshot({path: `${process.env.CAPTURAS}/compartir.png`});
-  const miembros = await admin(f => getDoc(doc(f, "obras", obraA)).then(s => s.data().miembros));
+  // La lista se ve en pantalla antes de que el servidor confirme: se espera a la confirmación.
+  let miembros = [];
+  for (let i = 0; i < 50 && miembros.length < 2; i++) {
+    miembros = await admin(f => getDoc(doc(f, "obras", obraA)).then(s => s.data().miembros));
+    if (miembros.length < 2) await new Promise(r => setTimeout(r, 200));
+  }
   assert.deepEqual(miembros, [ANA.email, BETO.email]);
 
   // 6) Beto recarga, ve las dos obras, abre la de Ana y recibe cambios en tiempo real.
@@ -187,7 +192,28 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   const err3 = await b.evaluate(() => Repositorio.agregarMiembro("intruso@ejemplo.com").then(() => "ok", e => e.code || e.message));
   assert.equal(err3, "permission-denied");
 
-  // 7) Cerrar sesión vuelve al login.
+  // 7) Beto inserta entre dos tareas: Ana la ve en el mismo lugar y persiste al recargar.
+  await b.evaluate(() => { openNewTask(project.tasks[4].id, "despues"); document.querySelector("#taskForm [name=name]").value = "Intermedia"; crearTareaNueva(); });
+  await a.waitForFunction(() => project.tasks[5]?.name === "Intermedia", null, {timeout: 15000});
+  await a.reload();
+  await esperarSincronizado(a);
+  assert.equal(await a.evaluate(() => project.tasks[5].name), "Intermedia");
+
+  // 8) Sin conexión, guardar cierra la ficha al instante y se envía al volver la señal.
+  await a.context().setOffline(true);
+  await a.evaluate(id => { openTask(id); document.querySelector("#taskForm [name=currentComment]").value = "Sin señal"; }, tareaId);
+  await a.click("#modalActions .primary");
+  await a.waitForFunction(() => !document.querySelector("#modalBackdrop").classList.contains("open"), null, {timeout: 1000});
+  assert.match(await a.textContent("#saveState"), /Sin conexión/);
+  await a.context().setOffline(false);
+  await b.waitForFunction(id => project.tasks.find(t => t.id === id)?.currentComment === "Sin señal", tareaId, {timeout: 40000});
+  await a.waitForFunction(() => /Sincronizado/.test(document.querySelector("#saveState").textContent), null, {timeout: 15000});
+
+  // 9) Las reglas básicas se guardan juntas.
+  await a.evaluate(() => applyBasicRules());
+  await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+
+  // 10) Cerrar sesión vuelve al login.
   await a.click("#logoutBtn");
   await a.waitForSelector("#loginOverlay #loginEmail", {timeout: 15000});
   assert.ok(await a.$eval("#sessionUser", el => el.classList.contains("hidden")));
@@ -199,6 +225,7 @@ test("con Firebase desactivado la app sigue en modo local, sin login", {skip: !c
   const errores = [];
   page.on("pageerror", e => errores.push(e.message));
   await page.route("https://www.gstatic.com/firebasejs/**", r => r.abort());
+  await page.route("**/js/io/firebase-config.js", r => r.fulfill({body: "window.GESTOR_FIREBASE={enabled:false};", contentType: "text/javascript"}));
   await page.goto(baseUrl);
   await page.waitForFunction(() => /Guardado local/.test(document.querySelector("#saveState")?.textContent || ""), null, {timeout: 15000});
   assert.equal(await page.$("#loginOverlay"), null);

@@ -82,15 +82,19 @@ function exportCommentsCSV(){
   const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=(slug(project.project.name)||"proyecto")+"_comentarios.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
 }
 
+function irAPagina(page){
+  currentPage=page;
+  $$(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
+  $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
+  if(page==="gantt"&&project)renderGantt();
+}
+
 function wireUi(){
-  $("#legendBtn").addEventListener("click",openLegend);
   $("#modalClose").onclick=closeModal;
   $("#modalBackdrop").addEventListener("click",e=>{if(e.target===$("#modalBackdrop"))closeModal();});
-  $$(".nav button").forEach(b=>b.addEventListener("click",()=>{
-    $$(".nav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
-    $$(".page").forEach(p=>p.classList.remove("active"));currentPage=b.dataset.page;$("#page-"+currentPage).classList.add("active");
-  }));
-  $("#activeUser").addEventListener("change",async e=>{project.project.activeUser=e.target.value;markDirty();await Repositorio.guardarMeta({activeUser:e.target.value});});
+  $$(".nav button").forEach(b=>b.addEventListener("click",()=>irAPagina(b.dataset.page)));
+  ["online","offline"].forEach(ev=>window.addEventListener(ev,()=>{if(dirty)markDirty();}));
+  $("#activeUser").addEventListener("change",async e=>{project.project.activeUser=e.target.value;markDirty();enSegundoPlano(Repositorio.guardarMeta({activeUser:e.target.value}));});
   $("#projectSelect").addEventListener("change",e=>switchProject(e.target.value));
   $("#newBtn").addEventListener("click",createNewProject);
   $("#openBtn").addEventListener("click",openProjectFile);
@@ -135,5 +139,6 @@ async function bootstrap(){
 bootstrap().catch(err=>{
   console.error(err);
   const s=$("#saveState");if(s)s.textContent="Error de inicio";
+  if(err.code==="sin-sdk"){mostrarSinConexion();return;}
   alert("No se pudo iniciar Gestor de Obra: "+err.message);
 });

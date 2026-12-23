@@ -10,8 +10,8 @@ function renderCalculators(){
  el.innerHTML=`
  <div class="page-head"><div><h2>Rendimientos y calculadoras</h2><p>Coeficientes editables. La salida es un estimativo; Juan / vos definen el pedido final.</p></div></div>
  <div class="rule-box"><strong>⚠️ Ventanas, puertas y huecos:</strong> antes de calcular ladrillos, revoque o pintura, descontar las aberturas. Ejemplo: 100 m² brutos − 18 m² de puertas/ventanas = 82 m² netos; recién después aplicar consumo y merma.</div>
- <div class="card pad" style="margin-bottom:14px"><h3 class="section-title">Coeficientes de referencia</h3><div class="table-wrap"><table><thead><tr><th>Dato</th><th>Unidad</th><th>Valor</th><th>Merma %</th><th>Nota</th></tr></thead><tbody>
- ${project.coefficients.map((x,i)=>`<tr><td class="cell-intrinsic">${esc(x.name)}</td><td class="cell-intrinsic">${esc(x.unit)}</td><td class="cell-editable"><input type="number" step="any" value="${esc(x.value??"")}" onchange="updateCoeff(${i},'value',this.value)"></td><td class="cell-editable"><input type="number" step=".1" value="${esc(x.wastePct??"")}" onchange="updateCoeff(${i},'wastePct',this.value)"></td><td class="cell-intrinsic">${esc(x.note||"")}</td></tr>`).join("")}</tbody></table></div></div>
+ <div class="card pad" style="margin-bottom:14px"><h3 class="section-title">Coeficientes de referencia</h3><div class="table-wrap"><table><thead><tr><th>Dato</th><th>Unidad</th><th>Valor</th><th>Merma %</th><th>Referencia de internet</th></tr></thead><tbody>
+ ${project.coefficients.map(filaCoeficiente).join("")}</tbody></table></div></div>
  <div class="calc-grid">
   ${calcCard("Mampostería",[
    ["Superficie bruta de muros","m²","masonry","grossArea",c.masonry.grossArea],
@@ -40,6 +40,12 @@ function renderCalculators(){
   ],`Superficie teórica a comprar: <b>${ceramics.quantity.toFixed(2)} m²</b>`)}
  </div>`;
 }
+// Sin valor propio se muestra el de referencia (no se guarda hasta que se edite).
+function filaCoeficiente(x,i){
+ const ref=REFERENCIAS_COEF[x.name], usaRef=!!ref&&(x.value===null||x.value===undefined||x.value==="");
+ const nota=ref?`${esc(ref.detalle)} <a href="${ref.url}" target="_blank" rel="noopener">${esc(ref.fuente)}</a>`:esc(x.note||"");
+ return `<tr><td class="cell-intrinsic">${esc(x.name)}</td><td class="cell-intrinsic">${esc(ref?.unidad||x.unit)}</td><td class="cell-editable"><input type="number" step="any" aria-label="Valor de ${esc(x.name)}" value="${esc(usaRef?ref.valor:x.value??"")}" onchange="updateCoeff(${i},'value',this.value)">${ref?`<div class="ref-nota">${usaRef?"valor de referencia":`referencia: ${String(ref.valor).replace(".",",")}`}</div>`:""}</td><td class="cell-editable"><input type="number" step=".1" aria-label="Merma de ${esc(x.name)}" value="${esc(x.wastePct??"")}" onchange="updateCoeff(${i},'wastePct',this.value)"></td><td class="cell-intrinsic">${nota}</td></tr>`;
+}
 function calcCard(title,rows,result){return`<div class="card calc-card"><h3 class="section-title">${title}</h3>${rows.map(r=>`<div class="calc-row"><span>${r[0]}</span><input type="number" step="any" value="${esc(r[4]??"")}" onchange="updateCalc('${r[2]}','${r[3]}',this.value)"><small>${r[1]}</small></div>`).join("")}<div class="calc-result">${result}</div></div>`;}
-async function updateCalc(group,key,value){await Repositorio.guardarCalculadora(group,key,value);renderCalculators();}
-async function updateCoeff(i,key,value){await Repositorio.guardarCoeficiente(i,key,value);renderCalculators();}
+async function updateCalc(group,key,value){enSegundoPlano(Repositorio.guardarCalculadora(group,key,value));renderCalculators();}
+async function updateCoeff(i,key,value){enSegundoPlano(Repositorio.guardarCoeficiente(i,key,value));renderCalculators();}

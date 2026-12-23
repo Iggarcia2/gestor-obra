@@ -12,8 +12,10 @@ let currentPage = "dashboard";
 let dirty = false;
 let taskPage = 1;
 let taskPageSize = 25;
-let filters = {q:"", package:"", status:"", owner:"", zone:""};
+let filters = filtrosVacios();
 let templateFallbackResolver = null;
+
+function filtrosVacios(){return {q:"", package:"", status:"", owner:"", zone:"", vista:""};}
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -107,13 +109,18 @@ function ensureProjectShape(target=project){
 
 function setProject(nextProject){
   project = ensureProjectShape(nextProject);
-  filters={q:"",package:"",status:"",owner:"",zone:""};
+  ordenarTareas(project.tasks);
+  filters=filtrosVacios();
   taskPage=1;
   currentFileHandle=null;
   const u=$("#activeUser"); if(u)u.value=project.project.activeUser||"Juan";
 }
 
-function markDirty(msg="Cambios sincronizando"){
+function textoPendiente(){
+  return window.Repositorio?.modo?.()==="firebase" && navigator.onLine===false
+    ? "Sin conexión · se envía al volver la señal" : "Cambios sincronizando";
+}
+function markDirty(msg=textoPendiente()){
   dirty=true;
   if(project?.project) project.project.updatedAt=nowISO();
   const s=$("#saveState"); if(s)s.textContent=msg;
@@ -124,6 +131,9 @@ function markSaved(msg="Guardado"){
   const s=$("#saveState");
   if(s)s.textContent=msg+" · "+new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
 }
+// La pantalla no espera al servidor: el cambio ya está aplicado en memoria (y en la
+// caché de Firestore). Repositorio avisa con un toast si la escritura es rechazada.
+function enSegundoPlano(promesa){ Promise.resolve(promesa).catch(err=>console.warn("Cambio no guardado",err)); }
 function toast(msg){
   const t=$("#toast"); if(!t)return;
   t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400);
@@ -145,6 +155,63 @@ function taskReady(t){
   if(["Lista 🟢","En curso","Terminada ✅"].includes(t.status)) return {ok:true,reason:"Lista"};
   return {ok:false,reason:"Aún pendiente"};
 }
+
+// ---------- Orden de tareas ----------
+// `orden` es la posición de la tarea en la obra. Las tareas anteriores a este campo
+// no se migran: su posición sale del código (T-012 → 12000) y las manuales (M-XXXX)
+// van al final de su paquete. Mover una tarea escribe solo esa tarea.
+const PASO_ORDEN = 1000;
+const compararId = (a,b) => String(taskDisplayId(a)).localeCompare(String(taskDisplayId(b)),"es",{numeric:true});
+function ordenesEfectivos(tasks){
+  const out=new Map(), finPaquete={}, sinLugar=[];
+  tasks.forEach(t=>{
+    const n=/^T-(\d+)$/.exec(taskDisplayId(t));
+    const base=n?Number(n[1])*PASO_ORDEN:null;
+    if(base!==null)finPaquete[t.package]=Math.max(finPaquete[t.package]??0,base);
+    if(Number.isFinite(t.orden))out.set(t.id,t.orden);
+    else if(base!==null)out.set(t.id,base);
+    else sinLugar.push(t);
+  });
+  const fin=Math.max(0,...out.values());
+  sinLugar.sort(compararId).forEach((t,i)=>out.set(t.id,(finPaquete[t.package]??fin)+i+1));
+  return out;
+}
+function ordenarTareas(tasks){
+  const o=ordenesEfectivos(tasks);
+  return tasks.sort((a,b)=>o.get(a.id)-o.get(b.id)||compararId(a,b));
+}
+// Posición para ubicar algo en el índice `i` de una lista ya ordenada; null si no queda lugar.
+function ordenEnIndice(lista,i){
+  const o=ordenesEfectivos(project.tasks);
+  const a=i>0?o.get(lista[i-1].id):null, b=i<lista.length?o.get(lista[i].id):null;
+  if(a===null&&b===null)return PASO_ORDEN;
+  if(b===null)return a+PASO_ORDEN;
+  if(a===null)return b-PASO_ORDEN;
+  // El azar evita que dos personas que insertan a la vez en el mismo hueco empaten.
+  const n=a+(b-a)*(0.4+Math.random()*0.2);
+  return n>a&&n<b?n:null;
+}
+// Índice donde termina un paquete (o donde debería empezar, si todavía no tiene tareas).
+function finDePaquete(lista,paquete){
+  const ultima=lista.findLastIndex(t=>t.package===paquete);
+  if(ultima>=0)return ultima+1;
+  const pos=n=>project.packages.findIndex(p=>p.name===n);
+  return lista.findLastIndex(t=>pos(t.package)<pos(paquete))+1;
+}
+
+// ---------- Vistas de tareas (dashboard y filtro) ----------
+const terminada = t => t.status==="Terminada ✅";
+const VISTAS_TAREAS = {
+  atrasadas:{titulo:"Atrasadas",test:t=>isApplicable(t)&&!terminada(t)&&!!t.targetDate&&t.targetDate<todayISO()},
+  semana:{titulo:"Hoy y próximos 7 días",test:t=>isApplicable(t)&&!terminada(t)&&!!t.targetDate&&t.targetDate>=todayISO()&&t.targetDate<=addDays(todayISO(),7)},
+  curso:{titulo:"En curso",test:t=>isApplicable(t)&&t.status==="En curso"},
+  bloqueadas:{titulo:"Bloqueadas",test:t=>isApplicable(t)&&t.status==="Bloqueada 🔴"},
+  controles:{titulo:"Controles por dar",test:t=>isApplicable(t)&&(t.status==="Espera control ⚠️"||(t.requiresReview==="Sí"&&t.reviewed!=="Sí"&&t.status==="En curso"))},
+  siguen:{titulo:"Lo que sigue",test:t=>isApplicable(t)&&["Pendiente","Lista 🟢"].includes(t.status)},
+  sinfecha:{titulo:"Sin fecha",test:t=>isApplicable(t)&&!terminada(t)&&!t.targetDate},
+  adefinir:{titulo:"Por definir si aplican",test:t=>t.applies==="A definir"&&t.status!=="No aplica"}
+};
+function tareasDeVista(v){return project.tasks.filter(VISTAS_TAREAS[v].test);}
 function packageStats(){
   return project.packages.map(p=>{
     const ts=project.tasks.filter(t=>t.package===p.name && isApplicable(t));
@@ -174,6 +241,7 @@ function renderAll(){
   renderDashboard();
   renderConfig();
   renderTasks();
+  renderGantt();
   renderPurchases();
   renderCalculators();
   renderComments();

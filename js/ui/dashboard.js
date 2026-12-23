@@ -3,10 +3,8 @@
 function renderDashboard(){
   const el=$("#page-dashboard"); if(!el)return;
   const applicable=project.tasks.filter(isApplicable);
-  const blocked=applicable.filter(t=>t.status==="Bloqueada 🔴");
-  const controls=applicable.filter(t=>t.status==="Espera control ⚠️" || (t.requiresReview==="Sí"&&t.reviewed!=="Sí"&&t.status==="En curso"));
-  const today=applicable.filter(t=>t.targetDate===todayISO()&&t.status!=="Terminada ✅");
-  const in7=applicable.filter(t=>t.targetDate && daysBetween(todayISO(),t.targetDate)>=0 && daysBetween(todayISO(),t.targetDate)<=7 && t.status!=="Terminada ✅");
+  const v=Object.fromEntries(Object.keys(VISTAS_TAREAS).map(k=>[k,tareasDeVista(k)]));
+  const sinTerminar=applicable.filter(t=>!terminada(t)).length;
   const purchases30=project.purchases.filter(p=>{
     if(["Recibido","Cancelado"].includes(p.status)||p.arrived==="Sí")return false;
     const s=purchaseStartDate(p); if(!s)return false; const d=daysBetween(todayISO(),s); return d<=30;
@@ -15,18 +13,32 @@ function renderDashboard(){
   const pk=packageStats();
   const pendingDefs=project.config.filter(c=>String(c.value??"").toLowerCase().includes("a definir")||String(c.value??"").toLowerCase().includes("a desarrollar")).length;
 
+  const kpi=(titulo,n,accion,cls="")=>`<button class="card kpi ${n?cls:""}" onclick="${accion}"><span class="label">${titulo}</span><span class="num">${n}</span></button>`;
+  const tareaItem=(t,detalle)=>`<button class="mini-item" onclick="openTask('${t.id}')"><strong>${esc(taskDisplayId(t))} · ${esc(t.name)}</strong><span class="meta">${detalle}</span></button>`;
+  const lista=(titulo,vista,detalle,vacio,max=5)=>`<div class="card pad">
+        <div class="lista-head"><h3 class="section-title">${titulo}</h3>${v[vista].length>max?`<button class="btn-link" onclick="verVista('${vista}')">Ver las ${v[vista].length}</button>`:""}</div>
+        <div class="mini-list">${v[vista].slice(0,max).map(t=>tareaItem(t,detalle(t))).join("")||`<div class="empty">${vacio}</div>`}</div>
+      </div>`;
+  const quien=t=>esc([t.owner,t.executor].filter(Boolean).join(" · "));
+
   el.innerHTML=`
-  <div class="page-head"><div><h2>Dashboard</h2><p>Vista rápida de avance, bloqueos, compras y controles.</p></div></div>
+  <div class="page-head"><div><h2>Dashboard</h2><p>Qué necesita atención y qué sigue. Tocá un número para ver el detalle.</p></div></div>
   <div class="kpis">
-    <div class="card kpi"><div class="label">HOY</div><div class="num">${today.length}</div></div>
-    <div class="card kpi"><div class="label">ESTA SEMANA</div><div class="num">${in7.length}</div></div>
-    <div class="card kpi"><div class="label">🔴 BLOQUEADAS</div><div class="num">${blocked.length}</div></div>
-    <div class="card kpi"><div class="label">⏳ COMPRAS ≤30 DÍAS</div><div class="num">${purchases30.length}</div></div>
-    <div class="card kpi"><div class="label">⚠️ CONTROLES</div><div class="num">${controls.length}</div></div>
+    ${kpi("Atrasadas",v.atrasadas.length,"verVista('atrasadas')","alerta")}
+    ${kpi("Hoy y próximos 7 días",v.semana.length,"verVista('semana')")}
+    ${kpi("En curso",v.curso.length,"verVista('curso')")}
+    ${kpi("🔴 Bloqueadas",v.bloqueadas.length,"verVista('bloqueadas')","alerta")}
+    ${kpi("⚠️ Controles por dar",v.controles.length,"verVista('controles')")}
+    ${kpi("⏳ Compras ≤30 días",purchases30.length,"irAPagina('purchases')")}
   </div>
+  ${v.sinfecha.length?`<div class="alert info aviso-fechas"><span><b>${v.sinfecha.length} de ${sinTerminar}</b> tareas sin terminar no tienen fecha, así que no cuentan como atrasadas ni próximas.</span><button class="btn" onclick="verVista('sinfecha')">Ver tareas sin fecha</button></div>`:""}
   <div class="grid2">
+    <div class="columna">
+      ${v.atrasadas.length?lista("Atrasadas","atrasadas",t=>`Era para el ${fmtDate(t.targetDate)} · ${quien(t)}`,""):""}
+      ${lista("En curso","curso",t=>`${t.targetDate?`Para el ${fmtDate(t.targetDate)} · `:""}${quien(t)}`,"Ninguna tarea en curso.")}
+      ${lista("Lo que sigue","siguen",t=>`${esc(t.package)} · ${quien(t)}`,"No quedan tareas pendientes.")}
     <div class="card pad">
-      <div class="progress-title"><div><div class="label">PROGRESO GENERAL PONDERADO</div><strong>${pct(progress)}</strong></div><span class="badge pending">${applicable.filter(t=>t.status==="Terminada ✅").length}/${applicable.length} tareas terminadas</span></div>
+      <div class="progress-title"><div><div class="label">PROGRESO GENERAL PONDERADO</div><strong>${progress>0&&progress<10?progress.toFixed(1).replace(".",",")+"%":pct(progress)}</strong></div><span class="badge pending">${applicable.filter(terminada).length}/${applicable.length} tareas terminadas</span></div>
       <div class="progress-wrap"><div class="progress-bar" style="width:${Math.min(100,progress)}%"></div></div>
       <div class="footer-note">El peso se define por paquete. Dentro de cada paquete, el avance se calcula con tareas aplicables terminadas.</div>
       <div class="table-wrap" style="margin-top:14px;max-height:430px">
@@ -35,18 +47,17 @@ function renderDashboard(){
        </tbody></table>
       </div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:14px">
-      <div class="card pad">
-        <h3 class="section-title">🔴 Bloqueos activos</h3>
-        <div class="mini-list">${blocked.slice(0,8).map(t=>`<div class="mini-item" onclick="openTask('${t.id}')"><strong>${esc(taskDisplayId(t))} · ${esc(t.name)}</strong><div class="meta">${esc(t.blockReason||"Sin motivo cargado")} · ${esc(t.owner||"")}</div></div>`).join("")||'<div class="empty">Sin tareas bloqueadas.</div>'}</div>
-      </div>
+    </div>
+    <div class="columna">
+      ${lista("🔴 Bloqueos activos","bloqueadas",t=>`${esc(t.blockReason||"Sin motivo cargado")} · ${quien(t)}`,"Sin tareas bloqueadas.")}
+      ${lista("⚠️ Controles por dar","controles",t=>quien(t),"Ningún control pendiente.")}
       <div class="card pad">
         <h3 class="section-title">⏳ Compras que requieren mirada</h3>
-        <div class="mini-list">${purchases30.slice(0,8).map(p=>{const a=purchaseAlert(p);return`<div class="mini-item"><strong>${esc(p.item)}</strong> <span class="badge ${a.cls}">${a.label}</span><div class="meta">Necesario ${fmtDate(p.neededDate)} · ${esc(p.owner||"")}</div></div>`}).join("")||'<div class="empty">No hay compras con fecha cercana.</div>'}</div>
+        <div class="mini-list">${purchases30.slice(0,8).map(p=>{const a=purchaseAlert(p);return`<button class="mini-item" onclick="irAPagina('purchases')"><span><strong>${esc(p.item)}</strong> <span class="badge ${a.cls}">${a.label}</span></span><span class="meta">Necesario ${fmtDate(p.neededDate)} · ${esc(p.owner||"")}</span></button>`}).join("")||'<div class="empty">No hay compras con fecha cercana. Cargá para cuándo se necesita cada una en Compras.</div>'}</div>
       </div>
       <div class="card pad">
         <h3 class="section-title">Información pendiente</h3>
-        <div style="font-size:30px;font-weight:750">${pendingDefs}</div><div class="footer-note">Campos de configuración en “A definir” o “A desarrollar”.</div>
+        <div style="font-size:30px;font-weight:750">${pendingDefs}</div><div class="footer-note">Campos de configuración en “A definir” o “A desarrollar”.</div>${v.adefinir.length?`<button class="btn" style="margin-top:10px" onclick="verVista('adefinir')">${v.adefinir.length} tareas por definir si aplican</button>`:""}
       </div>
     </div>
   </div>

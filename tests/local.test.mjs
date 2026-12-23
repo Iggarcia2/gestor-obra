@@ -1,0 +1,218 @@
+// Pruebas de la interfaz en modo local (sin Firebase ni emuladores).
+// Ejecutar desde tests/: npm run test:local. Requiere Playwright con Chromium.
+import {test, before, after} from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {createRequire} from "node:module";
+import {extname, join, normalize} from "node:path";
+import {fileURLToPath} from "node:url";
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({chromium} = require("playwright")); } catch { /* se saltea */ }
+const skip = !chromium && "Playwright no disponible";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const TIPOS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json"};
+let server, baseUrl, browser;
+
+before(async () => {
+  if (!chromium) return;
+  server = createServer(async (req, res) => {
+    const path = normalize(new URL(req.url, "http://x").pathname);
+    const file = path.endsWith("/") ? path + "index.html" : path;
+    try { res.writeHead(200, {"content-type": TIPOS[extname(file)] || "application/octet-stream"}).end(await readFile(join(ROOT, file))); }
+    catch { res.writeHead(404).end(); }
+  });
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  baseUrl = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); server?.close(); });
+
+async function abrir(t, {firebase = false, ...opciones} = {}) {
+  const ctx = await browser.newContext({viewport: {width: 1366, height: 900}, ...opciones});
+  const page = await ctx.newPage();
+  const errores = [];
+  page.on("pageerror", e => errores.push(e.message));
+  page.on("dialog", d => d.accept());
+  await page.route("https://www.gstatic.com/**", r => r.abort());
+  if (!firebase) await page.route("**/js/io/firebase-config.js", r => r.fulfill({body: "window.GESTOR_FIREBASE={enabled:false};", contentType: "text/javascript"}));
+  await page.goto(baseUrl);
+  if (!firebase) await listo(page);
+  t.after(async () => { await ctx.close(); assert.deepEqual(errores, []); });
+  return page;
+}
+const listo = page => page.waitForFunction(() => /Guardado local/.test(document.querySelector("#saveState").textContent));
+const irA = (page, p) => page.click(`.nav button[data-page="${p}"]`);
+const codigos = page => page.$$eval("#taskList tr[data-id] td:nth-child(2)", e => e.map(x => x.textContent));
+const nombres = page => page.$$eval("#taskList tr[data-id] td:nth-child(4)", e => e.map(x => x.textContent));
+const fila = cod => `#taskList tr[data-id="${cod}"]`;
+
+test("si Firebase está activado pero no carga, avisa y no abre datos locales", {skip}, async t => {
+  const page = await abrir(t, {firebase: true});
+  await page.waitForSelector("#sinConexion");
+  assert.equal(await page.evaluate(() => project), null);
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+});
+
+test("el buscador conserva el texto y el foco", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.click("#taskSearch");
+  await page.keyboard.type("losa");
+  assert.equal(await page.inputValue("#taskSearch"), "losa");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "taskSearch");
+  const filas = await page.$$eval("#taskList tr[data-id]", e => e.map(x => x.textContent.toLowerCase()));
+  assert.ok(filas.length > 0 && filas.length < 25);
+});
+
+test("el dashboard sirve sin fechas y lleva al detalle", {skip}, async t => {
+  const page = await abrir(t);
+  assert.match(await page.textContent("#page-dashboard"), /214 de 214 tareas sin terminar no tienen fecha/);
+  assert.match(await page.textContent("#page-dashboard"), /Lo que sigue.*T-001/s);
+  await page.evaluate(() => {
+    const [a, b, c, d] = project.tasks;
+    Repositorio.actualizarTareas([
+      {id: a.id, campos: {status: "Terminada ✅"}}, {id: b.id, campos: {status: "En curso"}},
+      {id: c.id, campos: {targetDate: addDays(todayISO(), -3)}}, {id: d.id, campos: {targetDate: addDays(todayISO(), 7)}}]);
+    renderAll();
+  });
+  const kpis = await page.$$eval(".kpi .num", e => e.map(x => x.textContent));
+  assert.deepEqual(kpis, ["1", "1", "1", "0", "0", "0"]);
+  assert.equal(await page.textContent(".progress-title strong"), "0,3%");
+  await page.click(".kpi:first-child");
+  assert.deepEqual(await codigos(page), ["T-003"]);
+  await page.click(".vista-chip");
+  assert.equal((await codigos(page)).length, 25);
+});
+
+test("insertar entre dos tareas queda en su lugar al recargar", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.click(`${fila("T-003")} .insertar`);
+  assert.equal(await page.evaluate(() => project.tasks.length), 232);
+  await page.fill("#taskForm [name=name]", "Intermedia");
+  await page.click("#modalActions .primary");
+  const ver = async () => (await nombres(page)).slice(2, 5);
+  const esperado = await ver();
+  assert.equal(esperado[1], "Intermedia");
+  assert.equal(await page.evaluate(() => project.tasks[3].package === project.tasks[2].package && project.tasks[3].zone === project.tasks[2].zone), true);
+  await page.click("#taskList th .insertar");
+  await page.fill("#taskForm [name=name]", "Primera");
+  await page.click("#modalActions .primary");
+  await page.reload(); await listo(page); await irA(page, "tasks");
+  const n = await nombres(page);
+  assert.equal(n[0], "Primera");
+  assert.deepEqual(n.slice(3, 6), esperado);
+});
+
+test("cancelar una tarea nueva no deja restos", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.click(`${fila("T-003")} .insertar`);
+  await page.click("#modalActions .btn:not(.primary)");
+  assert.equal(await page.evaluate(() => project.tasks.length), 232);
+});
+
+test("subir, bajar, mover a otro paquete y arrastrar", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.click(`${fila("T-002")} [title=Subir]`);
+  assert.deepEqual((await codigos(page)).slice(0, 3), ["T-002", "T-001", "T-003"]);
+  await page.click(`${fila("T-002")} [title=Bajar]`);
+  assert.deepEqual((await codigos(page)).slice(0, 3), ["T-001", "T-002", "T-003"]);
+
+  await page.dragAndDrop(`${fila("T-001")} .agarre`, `${fila("T-004")} td:nth-child(4)`, {targetPosition: {x: 10, y: 45}});
+  assert.deepEqual((await codigos(page)).slice(0, 4), ["T-002", "T-003", "T-004", "T-001"]);
+
+  await page.click(`${fila("T-005")} [title="Mover a…"]`);
+  await page.selectOption("#moverPaquete", "03 Fundaciones");
+  await page.selectOption("#moverDespues", "");
+  await page.click("#modalActions .primary");
+  await page.reload(); await listo(page);
+  const r = await page.evaluate(() => {
+    const i = project.tasks.findIndex(t => t.id === "T-005");
+    return {paquete: project.tasks[i].package, antes: project.tasks[i - 1].package, primera: project.tasks.findIndex(t => t.package === "03 Fundaciones") === i,
+      inicio: project.tasks.slice(0, 4).map(t => t.id)};
+  });
+  assert.deepEqual(r, {paquete: "03 Fundaciones", antes: "02 Replanteo y movimiento de suelos", primera: true, inicio: ["T-002", "T-003", "T-004", "T-001"]});
+});
+
+test("con un filtro activo, subir pasa por encima de la vecina visible", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.selectOption('[data-filtro="owner"]', "Juan");
+  const antes = await codigos(page);
+  await page.click(`${fila(antes[1])} [title=Subir]`);
+  assert.deepEqual((await codigos(page)).slice(0, 2), [antes[1], antes[0]]);
+});
+
+test("insertar muchas veces en el mismo hueco no rompe el orden", {skip}, async t => {
+  const page = await abrir(t);
+  const ok = await page.evaluate(() => {
+    for (let n = 0; n < 120; n++) {
+      const x = {...project.tasks[0], id: "x" + n, displayId: "M-" + n, orden: undefined};
+      const i = project.tasks.findIndex(t => t.id === "T-001") + 1;
+      Object.assign(x, camposEnIndice(project.tasks, i));
+      Repositorio.crearTarea(x);
+      if (project.tasks[i].id !== x.id) return `falló en ${n}`;
+    }
+    return project.tasks.filter(t => /^T-/.test(t.id)).every((t, i, a) => !i || a[i - 1].id < t.id);
+  });
+  assert.equal(ok, true);
+});
+
+test("la leyenda de colores está a la vista y los campos se leen en modo oscuro", {skip}, async t => {
+  const page = await abrir(t, {colorScheme: "dark"});
+  assert.equal(await page.$("#legendBtn"), null);
+  assert.ok(await page.isVisible(".sidebar .legend"));
+  await irA(page, "calculators");
+  const [fondo, texto] = await page.$eval("#page-calculators input", e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+  assert.equal(fondo, "rgb(255, 255, 255)");
+  assert.equal(texto, "rgb(31, 41, 51)");
+});
+
+test("los coeficientes muestran la referencia y el valor propio manda", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "calculators");
+  const ladrillos = '[aria-label="Valor de Ladrillos por m² de muro"]';
+  assert.equal(await page.inputValue(ladrillos), "15");
+  assert.equal(await page.evaluate(() => project.coefficients[0].value), null);
+  await page.fill(ladrillos, "16");
+  await page.press(ladrillos, "Tab");
+  await page.reload(); await listo(page); await irA(page, "calculators");
+  assert.equal(await page.inputValue(ladrillos), "16");
+  assert.match(await page.textContent("#page-calculators"), /referencia: 15/);
+});
+
+test("el Gantt ordena por lógica de obra y usa fechas solo si las hay", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "gantt");
+  assert.equal(await page.isDisabled('.segmentos button:nth-child(2)'), true);
+  const orden = await page.$$eval("#page-gantt [data-paquete]", e => e.map(x => x.dataset.paquete.slice(0, 2)));
+  assert.equal(orden[0], "00");
+  assert.ok(orden.indexOf("07") < orden.indexOf("05"), "la sanitaria arranca antes que la mampostería");
+  assert.equal(orden.at(-1), "17");
+  await page.click('[data-paquete="03 Fundaciones"]');
+  const izquierdas = await page.$$eval(".gantt-tarea", e => e.map(x => parseFloat(x.style.left)));
+  const aplican = await page.evaluate(() => project.tasks.filter(t => t.package === "03 Fundaciones" && isApplicable(t)).length);
+  assert.equal(izquierdas.length, aplican);
+  assert.deepEqual(izquierdas, [...izquierdas].sort((a, b) => a - b));
+  await page.click(".gantt-tarea");
+  await page.fill("#taskForm [name=targetDate]", "2027-03-10");
+  await page.click("#modalActions .primary");
+  assert.match(await page.textContent(".gantt-fecha"), /10\/3\/2027/);
+  await page.click('.segmentos button:nth-child(2)');
+  assert.equal(await page.$$eval(".gantt-hito", e => e.length), 1);
+});
+
+test("las tareas manuales anteriores van al final de su paquete", {skip}, async t => {
+  const page = await abrir(t);
+  assert.deepEqual(await page.evaluate(() => {
+    const p = project.packages[0].name;
+    const l = ordenarTareas([...project.tasks, {id: "viejo", displayId: "M-AB12", package: p}]);
+    const i = l.findIndex(t => t.id === "viejo");
+    return [l[i - 1].package === p, l[i + 1].package === p];
+  }), [true, false]);
+});

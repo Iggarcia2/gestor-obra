@@ -43,27 +43,26 @@ function renderConfig(){
  updateWeightTotal();
 }
 async function setConfig(field,value){
- await Repositorio.guardarConfiguracion(field,value);
+ const guardado=Repositorio.guardarConfiguracion(field,value);enSegundoPlano(guardado);
  renderTop();renderDashboard();renderConfig();
- if(field==="Nombre de obra")await refreshProjectSelector();
+ if(field==="Nombre de obra")enSegundoPlano(guardado.then(refreshProjectSelector));
 }
-async function updatePackageWeight(i,v){await Repositorio.guardarPaquete(i,v);updateWeightTotal();renderDashboard();}
+async function updatePackageWeight(i,v){enSegundoPlano(Repositorio.guardarPaquete(i,v));updateWeightTotal();renderDashboard();}
 function updateWeightTotal(){const x=$("#weightTotal");if(x){const t=project.packages.reduce((a,p)=>a+num(p.weight),0);x.innerHTML=`<span class="badge ${Math.abs(t-100)<.01?"done":"review"}">Total ${t.toFixed(1)}%</span>`;}}
-async function applyPackage(packageName, applies){
- const changed=[];
- project.tasks.filter(t=>t.package===packageName).forEach(t=>{
-   const fields={applies:applies?"Sí":"No",status:applies?(t.status==="No aplica"?"Pendiente":t.status):"No aplica"};
-   changed.push(Repositorio.actualizarTarea(t.id,fields));
- });
- await Promise.all(changed);
+function cambiosPaquete(packageName, applies){
+ return project.tasks.filter(t=>t.package===packageName).map(t=>({id:t.id,campos:{
+   applies:applies?"Sí":"No",status:applies?(t.status==="No aplica"?"Pendiente":t.status):"No aplica"
+ }})).filter(({id,campos})=>{const t=project.tasks.find(x=>x.id===id);return t.applies!==campos.applies||t.status!==campos.status;});
 }
 async function applyBasicRules(){
  if(!confirm("Se aplicarán únicamente reglas obvias (demolición, gas, climatización y exteriores). No se tocarán otros paquetes. ¿Continuar?"))return;
  const exists=configValue("Existe construcción en el lote");
  const intervention=configValue("Intervención sobre existente");
- await applyPackage("01 Demolición / existente", exists==="Sí" && ["Demolición total","Demolición parcial"].includes(intervention));
- await applyPackage("08 Instalación de gas", configValue("Gas")!=="No");
- await applyPackage("10 Climatización", configValue("Climatización")!=="No");
- await applyPackage("17 Exteriores", configValue("Exteriores incluidos")==="Sí");
+ enSegundoPlano(Repositorio.actualizarTareas([
+  ...cambiosPaquete("01 Demolición / existente", exists==="Sí" && ["Demolición total","Demolición parcial"].includes(intervention)),
+  ...cambiosPaquete("08 Instalación de gas", configValue("Gas")!=="No"),
+  ...cambiosPaquete("10 Climatización", configValue("Climatización")!=="No"),
+  ...cambiosPaquete("17 Exteriores", configValue("Exteriores incluidos")==="Sí"),
+ ]));
  renderAll();toast("Reglas básicas aplicadas");
 }
