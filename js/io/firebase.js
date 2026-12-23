@@ -153,7 +153,7 @@ window.FirebaseRepositorio = (()=>{
   }
   function applyChanges(arr,snap){
     snap.docChanges().forEach(ch=>{
-      const item={id:ch.doc.id,...ch.doc.data()};
+      const item=conNombres({id:ch.doc.id,...ch.doc.data()});
       if(ch.type==="removed"){
         const i=arr.findIndex(x=>x.id===item.id);
         if(i>=0)arr.splice(i,1);
@@ -173,14 +173,14 @@ window.FirebaseRepositorio = (()=>{
     unsubscribers.push(obraRef(id).onSnapshot(s=>{
       if(!s.exists || project?.project?.id!==id)return;
       const d=s.data()||{};
-      project.project={...project.project,...d,id};
+      project.project=conNombres({...project.project,...d,id});
       delete project.project.schemaVersion;delete project.project.templateVersion;
       renderTop();renderHelp();
     },errorListener));
     unsubscribers.push(configRef(id).onSnapshot(s=>{
       if(!s.exists || project?.project?.id!==id)return;
       const c=s.data()||{};
-      project.config=valuesOrdered(c.config);
+      project.config=valuesOrdered(c.config).map(conNombres);
       project.packages=valuesOrdered(c.packages);
       project.coefficients=valuesOrdered(c.coefficients);
       project.calculators=c.calculators||project.calculators;
@@ -311,8 +311,16 @@ window.FirebaseRepositorio = (()=>{
     async guardarCalculadoras(obraId,value){await configRef(obraId).update({calculators:value});},
     async guardarSettings(obraId,value){await configRef(obraId).update({settings:value});},
     async actualizarTarea(obraId,item,campos){await obraRef(obraId).collection("tareas").doc(item.id).update(campos||item);},
-    async actualizarTareas(obraId,cambios){
+    async actualizarTareas(obraId,cambios,settings){
       const lotes=[];
+      // La marca va en el primer lote: se guarda junto con las tareas o no se guarda.
+      if(settings){
+        const batch=db.batch();
+        batch.update(configRef(obraId),{settings});
+        cambios.slice(0,400).forEach(({item,campos})=>batch.update(obraRef(obraId).collection("tareas").doc(item.id),campos));
+        lotes.push(batch.commit());
+        cambios=cambios.slice(400);
+      }
       for(let i=0;i<cambios.length;i+=400){
         const batch=db.batch();
         cambios.slice(i,i+400).forEach(({item,campos})=>batch.update(obraRef(obraId).collection("tareas").doc(item.id),campos));

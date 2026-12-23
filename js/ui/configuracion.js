@@ -17,7 +17,7 @@ function configOptions(type){
   "Agua caliente":["Termotanque a gas","Calefón","Termotanque eléctrico","Combinado","A definir"],
   "Gas":["Red","Garrafa / tanque","No","A definir"],
   "Climatización":["Splits individuales","Sistema central","Radiadores","Piso radiante","No","A definir"],
-  "Responsable":["Juan","Vos","Ambos","Otro"]
+  "Responsable":PERSONAS
  }; return map[type]||null;
 }
 function renderConfig(){
@@ -31,14 +31,14 @@ function renderConfig(){
  ${items.map(c=>{
    const opts=configOptions(c.controlType); const id="cfg-"+project.config.indexOf(c);
    let control="";
-   if(opts) control=`<select id="${id}" onchange="setConfig('${jsq(c.field)}',this.value)">${opts.map(o=>`<option ${String(c.value)===String(o)?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+   if(opts) control=`<select id="${id}" onchange="setConfig('${jsq(c.field)}',this.value)">${opts.map(o=>`<option value="${esc(o)}" ${String(c.value)===String(o)?"selected":""}>${esc(legible(o))}</option>`).join("")}</select>`;
    else if(c.controlType==="Número") control=`<input type="number" value="${esc(c.value??"")}" onchange="setConfig('${jsq(c.field)}',this.value===''?'':Number(this.value))">`;
    else control=`<input value="${esc(c.value??"")}" onchange="setConfig('${jsq(c.field)}',this.value)">`;
    return `<div class="field"><label>${esc(c.field)}</label>${control}<div class="config-note">${esc(c.note||"")}</div></div>`;
  }).join("")}</div></details>`).join("")}
  <div class="card pad">
    <div class="page-head" style="margin:0 0 10px"><div><h3 style="margin:0">Pesos por paquete</h3><p>La suma debería ser 100 %. Son editables.</p></div><div id="weightTotal"></div></div>
-   <div class="package-grid">${project.packages.map((p,i)=>`<div class="package-weight"><span>${esc(p.name)}</span><input type="number" step="0.5" value="${p.weight}" onchange="updatePackageWeight(${i},this.value)"></div>`).join("")}</div>
+   <div class="package-grid">${project.packages.map((p,i)=>`<div class="package-weight"><span>${esc(legible(p.name))}</span><input type="number" step="0.5" value="${p.weight}" onchange="updatePackageWeight(${i},this.value)"></div>`).join("")}</div>
  </div>`;
  updateWeightTotal();
 }

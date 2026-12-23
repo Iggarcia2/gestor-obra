@@ -142,7 +142,7 @@ test("subir, bajar, mover a otro paquete y arrastrar", {skip}, async t => {
 test("con un filtro activo, subir pasa por encima de la vecina visible", {skip}, async t => {
   const page = await abrir(t);
   await irA(page, "tasks");
-  await page.selectOption('[data-filtro="owner"]', "Juan");
+  await page.selectOption('[data-filtro="owner"]', "Ambos");
   const antes = await codigos(page);
   await page.click(`${fila(antes[1])} [title=Subir]`);
   assert.deepEqual((await codigos(page)).slice(0, 2), [antes[1], antes[0]]);
@@ -241,4 +241,111 @@ test("las tareas manuales anteriores van al final de su paquete", {skip}, async 
     const i = l.findIndex(t => t.id === "viejo");
     return [l[i - 1].package === p, l[i + 1].package === p];
   }), [true, false]);
+});
+
+test("una obra anterior pasa una sola vez a Ambos y «Vos» se lee como «Igna»", {skip}, async t => {
+  const page = await abrir(t);
+  // Deja guardada una obra como las de antes del cambio.
+  await page.evaluate(() => {
+    const id = project.project.id;
+    for (const clave of Object.keys(localStorage)) {
+      if (!clave.includes(id) || !/\.(tasks|purchases|settings)/.test(clave)) continue;
+      const valor = JSON.parse(localStorage.getItem(clave));
+      if (clave.includes(`${id}.tasks.`)) localStorage.setItem(clave, JSON.stringify({...valor, owner: "Vos"}));
+      if (clave.includes(`${id}.purchases.`)) localStorage.setItem(clave, JSON.stringify({...valor, owner: "Vos"}));
+      if (clave.endsWith(`${id}.settings`)) localStorage.setItem(clave, JSON.stringify({purchaseLookAheadWeeks: 6}));
+    }
+  });
+  await page.reload(); await listo(page);
+  const duenos = () => page.evaluate(() => [[...new Set(project.tasks.map(x => x.owner))], [...new Set(project.purchases.map(x => x.owner))]]);
+  assert.deepEqual(await duenos(), [["Ambos"], ["Igna"]]);
+  await irA(page, "tasks");
+  await page.selectOption(`${fila("T-001")} .quick-owner`, "Juan");
+  await page.reload(); await listo(page);
+  assert.equal(await page.evaluate(() => project.tasks.find(x => x.id === "T-001").owner), "Juan");
+});
+
+test("el responsable se cambia desde la lista, con Juan, Igna y Ambos", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  const opciones = sel => page.$$eval(`${sel} option`, e => e.map(x => x.textContent));
+  assert.deepEqual(await opciones(`${fila("T-001")} .quick-owner`), ["Juan", "Igna", "Ambos"]);
+  assert.deepEqual(await opciones("#activeUser"), ["Juan", "Igna", "Ambos"]);
+  assert.equal(await page.inputValue(`${fila("T-002")} .quick-owner`), "Ambos");
+  await page.selectOption(`${fila("T-002")} .quick-owner`, "Igna");
+  assert.equal(await page.isVisible("#modalBackdrop"), false);
+  assert.equal(await page.inputValue(`${fila("T-002")} .quick-owner`), "Igna");
+});
+
+test("cancelar «Nueva obra» no crea nada", {skip}, async t => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  t.after(() => ctx.close());
+  await page.route("https://www.gstatic.com/**", r => r.abort());
+  await page.route("**/js/io/firebase-config.js", r => r.fulfill({body: "window.GESTOR_FIREBASE={enabled:false};", contentType: "text/javascript"}));
+  await page.goto(baseUrl); await listo(page);
+  page.on("dialog", d => d.dismiss());
+  await page.click("#newBtn");
+  assert.equal(await page.$$eval("#projectSelect option", e => e.length), 1);
+});
+
+test("la obra abierta se ve grande y cada obra tiene su color", {skip}, async t => {
+  const page = await abrir(t);
+  const color = () => page.$eval(".obra-picker", e => getComputedStyle(e).backgroundColor);
+  const nombre = () => page.$eval("#projectSelect", e => e.selectedOptions[0].textContent);
+  const primera = {id: await page.inputValue("#projectSelect"), color: await color()};
+  await page.evaluate(() => createNewProject()); // el diálogo se acepta vacío
+  await page.waitForFunction(id => project.project.id !== id, primera.id);
+  assert.notEqual(await color(), primera.color);
+  assert.equal(await nombre(), "Nueva obra");
+  await page.evaluate(() => Repositorio.guardarConfiguracion("Nombre de obra", "Casa Norte"));
+  assert.equal(await nombre(), "Casa Norte");
+  await page.selectOption("#projectSelect", primera.id);
+  await page.waitForFunction(id => project.project.id === id, primera.id);
+  assert.equal(await color(), primera.color);
+  // En el celular queda fija arriba al bajar por la lista.
+  await page.setViewportSize({width: 390, height: 844});
+  await irA(page, "tasks");
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  assert.equal(await page.$eval("#projectSelect", e => e.getBoundingClientRect().top > 0 && e.getBoundingClientRect().bottom < 120), true);
+});
+
+test("el selector de arriba filtra las tareas y el dashboard, y se recuerda", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  await page.selectOption(`${fila("T-001")} .quick-owner`, "Juan");
+  await page.selectOption(`${fila("T-002")} .quick-owner`, "Igna");
+  await page.selectOption("#activeUser", "Igna");
+  assert.deepEqual((await codigos(page)).slice(0, 2), ["T-002", "T-003"]);
+  assert.match(await page.textContent("#taskVista"), /Solo las tareas de Igna/);
+  await irA(page, "dashboard");
+  assert.match(await page.textContent("#page-dashboard"), /213 de 213 tareas sin terminar/);
+  await page.reload(); await listo(page);
+  assert.equal(await page.inputValue("#activeUser"), "Igna");
+  await irA(page, "tasks");
+  assert.equal((await codigos(page))[0], "T-002");
+  // Al pasarle una tarea a la otra persona, sale de la lista.
+  await page.selectOption(`${fila("T-003")} .quick-owner`, "Juan");
+  assert.ok(!(await codigos(page)).includes("T-003"));
+  await page.click("#taskVista button");
+  assert.equal(await page.inputValue("#activeUser"), "Ambos");
+  assert.equal((await codigos(page))[0], "T-001");
+});
+
+test("«HºAº» se ve como «hormigón armado» sin cambiar lo guardado", {skip}, async t => {
+  const page = await abrir(t);
+  const id = await page.evaluate(() => project.tasks.find(x => x.package.startsWith("04")).id);
+  for (const pagina of ["dashboard", "config", "tasks", "gantt", "purchases"]) {
+    await irA(page, pagina);
+    assert.doesNotMatch(await page.textContent(`#page-${pagina}`), /H[º°]/, pagina);
+  }
+  await irA(page, "gantt");
+  assert.match(await page.textContent("#page-gantt"), /04 Estructura de hormigón armado/);
+  await irA(page, "tasks");
+  await page.fill("#taskSearch", "hormigón armado");
+  assert.ok((await codigos(page)).length > 0);
+  await page.evaluate(x => openTask(x), id);
+  assert.doesNotMatch(await page.textContent("#modalBody"), /H[º°]/);
+  await page.click("#modalActions .primary");
+  assert.equal(await page.evaluate(x => project.tasks.find(y => y.id === x).package, id), "04 Estructura HºAº");
 });

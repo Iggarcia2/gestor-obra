@@ -34,18 +34,21 @@
   </aside>
   <main class="main">
     <header class="topbar">
-      <div class="project-title">
-        <strong id="topProjectName">Gestor de Obra</strong>
+      <div class="obra-actual">
+        <label class="obra-picker"><span>Estás en la obra</span>
+          <select id="projectSelect" class="project-select" title="Cambiar de obra"><option>Cargando obras…</option></select>
+        </label>
         <span id="saveState">Inicializando…</span>
       </div>
       <div class="top-actions">
-        <select id="projectSelect" class="project-select" title="Cambiar de obra"><option>Cargando obras…</option></select>
         <span id="storageMode" class="storage-mode"></span>
         <span id="sessionUser" class="session-user hidden"></span>
         <button class="btn hidden" id="logoutBtn" title="Cerrar sesión">Salir</button>
-        <select id="activeUser" class="user-select" title="Usuario que registra comentarios">
-          <option>Juan</option><option>Vos</option>
-        </select>
+        <label class="ver-de">Ver tareas de
+          <select id="activeUser" class="user-select" title="Filtra las tareas y firma los comentarios">
+            <option>Juan</option><option>Igna</option><option selected>Ambos</option>
+          </select>
+        </label>
         <button class="btn" id="newBtn">Nueva obra</button>
         <button class="btn" id="openBtn">Abrir JSON</button>
         <button class="btn primary" id="saveBtn">Guardar</button>

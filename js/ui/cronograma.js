@@ -70,7 +70,7 @@ function renderGantt(){
       const [a,b]=p.etapas;
       barra=barraPaquete(p.tareas,(a-1)/n*100,(b-a+1)/n*100,mal);
     }
-    let html=`<div class="gantt-fila paquete"><button class="gantt-nombre" aria-expanded="${abierto}" data-paquete="${esc(p.nombre)}" onclick="abrirPaqueteGantt(this.dataset.paquete)"><span>${abierto?"▾":"▸"} ${esc(p.nombre)}</span><small>${hechas}/${p.tareas.length}</small></button><div class="gantt-pista">${hoy}${barra}</div></div>`;
+    let html=`<div class="gantt-fila paquete"><button class="gantt-nombre" aria-expanded="${abierto}" data-paquete="${esc(p.nombre)}" onclick="abrirPaqueteGantt(this.dataset.paquete)"><span>${abierto?"▾":"▸"} ${esc(legible(p.nombre))}</span><small>${hechas}/${p.tareas.length}</small></button><div class="gantt-pista">${hoy}${barra}</div></div>`;
     if(!abierto)return html;
     const [a,b]=p.etapas, ancho=(b-a+1)/n*100/p.tareas.length;
     html+=p.tareas.map((t,i)=>{

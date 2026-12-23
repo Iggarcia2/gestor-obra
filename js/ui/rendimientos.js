@@ -8,7 +8,7 @@ function renderCalculators(){
  const paint=calcPaint(c.paint.grossArea,c.paint.openingsArea,c.paint.yieldM2PerL,c.paint.coats,c.paint.wastePct);
  const ceramics=calcCeramics(c.ceramics.area,c.ceramics.wastePct);
  el.innerHTML=`
- <div class="page-head"><div><h2>Rendimientos y calculadoras</h2><p>Coeficientes editables. La salida es un estimativo; Juan / vos definen el pedido final.</p></div></div>
+ <div class="page-head"><div><h2>Rendimientos y calculadoras</h2><p>Coeficientes editables. La salida es un estimativo; Juan / Igna definen el pedido final.</p></div></div>
  <div class="rule-box"><strong>⚠️ Ventanas, puertas y huecos:</strong> antes de calcular ladrillos, revoque o pintura, descontar las aberturas. Ejemplo: 100 m² brutos − 18 m² de puertas/ventanas = 82 m² netos; recién después aplicar consumo y merma.</div>
  <div class="card pad" style="margin-bottom:14px"><h3 class="section-title">Coeficientes de referencia</h3><div class="table-wrap"><table><thead><tr><th>Dato</th><th>Unidad</th><th>Valor</th><th>Merma %</th><th>Referencia de internet</th></tr></thead><tbody>
  ${project.coefficients.map(filaCoeficiente).join("")}</tbody></table></div></div>

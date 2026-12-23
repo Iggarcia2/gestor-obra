@@ -10,7 +10,7 @@ import {createRequire} from "node:module";
 import {extname, join, normalize} from "node:path";
 import {fileURLToPath} from "node:url";
 import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
-import {doc, getDoc, getDocs, collection} from "firebase/firestore";
+import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -212,6 +212,41 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   // 9) Las reglas básicas se guardan juntas.
   await a.evaluate(() => applyBasicRules());
   await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+
+  // Una obra guardada antes del cambio pasa a «Ambos» en la nube, con las mismas reglas.
+  assert.equal(await admin(f => getDoc(doc(f, "obras", obraA, "config", "general")).then(s => s.data().settings.tareasEnAmbos)), true);
+  await admin(async f => {
+    await setDoc(doc(f, "obras", obraA, "config", "general"), {settings: {purchaseLookAheadWeeks: 6}}, {mergeFields: ["settings"]});
+    await setDoc(doc(f, "obras", obraA, "tareas", tareaId), {owner: "Vos"}, {merge: true});
+  });
+  await a.reload();
+  await esperarSincronizado(a);
+  let duenos, marca;
+  for (let i = 0; i < 50 && !(marca && duenos?.join() === "Ambos"); i++) {
+    duenos = await admin(f => getDocs(collection(f, "obras", obraA, "tareas")).then(s => [...new Set(s.docs.map(d => d.data().owner))]));
+    marca = await admin(f => getDoc(doc(f, "obras", obraA, "config", "general")).then(s => s.data().settings.tareasEnAmbos));
+    if (!(marca && duenos.join() === "Ambos")) await new Promise(r => setTimeout(r, 200));
+  }
+  assert.deepEqual(duenos, ["Ambos"]);
+  assert.equal(marca, true);
+
+  // «Nueva obra» se guarda en la nube, y lo que se cambia después queda solo en ella.
+  await a.evaluate(() => createNewProject());
+  await a.waitForFunction(id => project.project.id !== id, obraA);
+  await esperarSincronizado(a);
+  const obraNueva = await a.evaluate(() => project.project.id);
+  await a.evaluate(id => updateTaskOwnerQuick(id, "Igna"), tareaId);
+  await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+  const leer = (obra) => admin(f => getDoc(doc(f, "obras", obra, "tareas", tareaId)).then(s => s.data().owner));
+  assert.equal(await leer(obraNueva), "Igna");
+  assert.equal(await leer(obraA), "Ambos");
+  assert.equal(await a.$eval("#projectSelect", e => e.value), obraNueva);
+
+  // El selector de arriba es de cada equipo: no viaja a la obra compartida.
+  await a.selectOption("#activeUser", "Igna");
+  await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+  const activo = await admin(f => getDoc(doc(f, "obras", obraNueva)).then(s => s.data().activeUser));
+  assert.notEqual(activo, "Igna");
 
   // 10) Cerrar sesión vuelve al login.
   await a.click("#logoutBtn");
