@@ -9,7 +9,7 @@ const etiquetaEstado = s => s==="Lista 🟢" ? "Para empezar 🟢" : s;
 const opcionesEstado = actual => STATUSES.map(s=>`<option value="${s}" ${actual===s?"selected":""}>${etiquetaEstado(s)}</option>`).join("");
 // Cuatro estados, [valor guardado, texto]. Los intermedios de antes se muestran en el que corresponde
 // y no se reescriben hasta que alguien elige otro.
-const ESTADOS_COMPRA = [["A definir","Falta pedir"],["Pedido","Pedido"],["Recibido","Recibido"],["Cancelado","No va"]];
+const ESTADOS_COMPRA = [["A definir","A definir"],["Pedido","Pedido / fabricación"],["Recibido","Recibido"],["Cancelado","No aplica"]];
 function estadoCompra(p){
   if(p.status==="Cancelado") return "Cancelado";
   if(p.status==="Recibido"||p.arrived==="Sí") return "Recibido";

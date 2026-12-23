@@ -371,7 +371,7 @@ test("a una obra anterior se le suman una sola vez las compras que faltaban, sin
 test("a una compra se le puede cambiar el nombre y el paquete", {skip}, async t => {
   const page = await abrir(t);
   await irA(page, "purchases");
-  await page.click("#page-purchases .page-head button");
+  await page.click("#page-purchases .page-head .primary");
   assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
   await page.keyboard.type("Cartel de obra");
   await page.keyboard.press("Tab");
@@ -393,9 +393,12 @@ test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, a
   await page.evaluate(() => renderPurchases());
   const estado = id => `#page-purchases tr:has([data-compra="${id}"]) .compra-estado`;
   const ids = await page.evaluate(() => project.purchases.slice(0, 3).map(p => p.id));
-  assert.deepEqual(await page.$$eval(`${estado(ids[0])} option`, e => e.map(x => x.textContent)), ["Falta pedir", "Pedido", "Recibido", "No va"]);
+  assert.deepEqual(await page.$$eval(`${estado(ids[0])} option`, e => e.map(x => x.textContent)), ["A definir", "Pedido / fabricación", "Recibido", "No aplica"]);
   assert.deepEqual(await Promise.all(ids.map(id => page.inputValue(estado(id)))), ["Pedido", "Recibido", "A definir"]);
-  assert.doesNotMatch(await page.textContent("#page-purchases thead"), /Llegó/);
+  assert.doesNotMatch(await page.textContent("#page-purchases thead"), /Llegó|Necesario|Plazo|Alerta/);
+  await page.click("#page-purchases .page-head button:has-text('Ver fechas')");
+  assert.match(await page.textContent("#page-purchases thead"), /Necesario.*Plazo.*Alerta.*Estado/);
+  assert.equal(await page.$$eval("#page-purchases tbody tr:first-child td", e => e.length), 9);
   await page.selectOption(estado(ids[1]), "Pedido");
   assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
 });
