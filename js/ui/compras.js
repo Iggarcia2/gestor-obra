@@ -3,11 +3,24 @@
 // El seguimiento es a mano, con el estado. Las fechas y alertas se muestran solo si se piden.
 let comprasConFechas=false;
 function verFechasCompras(){comprasConFechas=!comprasConFechas;renderPurchases();}
+// El orden (por paquete) se fija al entrar a la página: si se cambia el paquete de una
+// compra, la fila no salta de lugar mientras se está trabajando. Las nuevas van arriba.
+let ordenCompras=null;
+function reordenarCompras(){ordenCompras=null;renderPurchases();}
+function comprasEnOrden(){
+ if(ordenCompras?.obra!==project.project.id){
+  const paquetes=project.packages.map(p=>p.name);
+  const lugar=p=>{const i=paquetes.indexOf(p.package);return i<0?paquetes.length:i;};
+  const ids=[...project.purchases].sort((a,b)=>lugar(a)-lugar(b)||String(purchaseDisplayId(a)).localeCompare(String(purchaseDisplayId(b)),"es",{numeric:true})).map(p=>p.id);
+  ordenCompras={obra:project.project.id,pos:new Map(ids.map((id,i)=>[id,i]))};
+ }
+ const pos=p=>ordenCompras.pos.get(p.id)??-1;
+ return [...project.purchases].sort((a,b)=>pos(a)-pos(b));
+}
 function renderPurchases(){
  const el=$("#page-purchases"); if(!el)return;
  const paquetes=project.packages.map(p=>p.name);
- const lugar=p=>{const i=paquetes.indexOf(p.package);return i<0?paquetes.length:i;};
- const lista=[...project.purchases].sort((a,b)=>lugar(a)-lugar(b)||String(purchaseDisplayId(a)).localeCompare(String(purchaseDisplayId(b)),"es",{numeric:true}));
+ const lista=comprasEnOrden();
  el.innerHTML=`
  <div class="page-head"><div><h2>Compras</h2><p>${comprasConFechas?"Fecha recomendada = fecha necesaria − plazo del proveedor − margen.":"Marcá en qué está cada compra."}</p></div><div class="toolbar"><button class="btn" onclick="verFechasCompras()">${comprasConFechas?"Ocultar fechas":"Ver fechas"}</button> <button class="btn primary" onclick="newPurchase()">+ Nueva compra</button></div></div>
  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Elemento y paquete</th>${comprasConFechas?"<th>Necesario</th><th>Plazo</th><th>Margen</th><th>Iniciar gestión</th><th>Alerta</th>":""}<th>Estado</th><th>Responsable</th></tr></thead><tbody>

@@ -402,3 +402,17 @@ test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, a
   await page.selectOption(estado(ids[1]), "Pedido");
   assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
 });
+
+test("al cambiar el paquete de una compra la fila no salta", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "purchases");
+  const orden = () => page.$$eval("#page-purchases [data-compra]", e => e.map(x => x.dataset.compra));
+  const antes = await orden();
+  await page.selectOption(`#page-purchases tr:has([data-compra="${antes[2]}"]) .compra-paquete`, "17 Exteriores");
+  assert.deepEqual(await orden(), antes);
+  // Al volver a entrar ya aparece en su paquete.
+  await irA(page, "dashboard"); await irA(page, "purchases");
+  const despues = await orden();
+  assert.notEqual(despues.indexOf(antes[2]), 2);
+  assert.equal(despues.length, antes.length);
+});
