@@ -22,6 +22,7 @@ js/
   app.js
   calculos/
     rendimientos.js
+    referencias.js
   io/
     repositorio.js
     firebase.js
@@ -31,6 +32,7 @@ js/
     dashboard.js
     configuracion.js
     tareas.js
+    cronograma.js
     compras.js
     rendimientos.js
     comentarios.js
@@ -66,6 +68,14 @@ También se puede abrir `index.html` con doble clic. Los scripts clásicos funci
 ## Orden de las tareas
 
 Cada tarea puede tener un campo numérico `orden`. Las que no lo tienen usan su código (`T-012` → 12000) y las manuales van al final de su paquete, así que no hace falta migrar obras existentes. Insertar o mover escribe solo la tarea afectada, con un valor intermedio entre sus vecinas.
+
+## Gantt
+
+La pestaña Gantt ordena los paquetes por secuencia lógica de obra (`ETAPAS_PAQUETE` en `js/ui/cronograma.js`) y escalona las tareas en el orden de la lista, sin usar fechas. Con al menos una fecha objetivo cargada se habilita la vista por fechas.
+
+## Coeficientes de referencia
+
+`js/calculos/referencias.js` tiene los valores de internet con su fuente, para ladrillo cerámico hueco. Se muestran mientras la obra no tenga un valor propio.
 
 ## Guardado
 

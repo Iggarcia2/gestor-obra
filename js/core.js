@@ -241,6 +241,7 @@ function renderAll(){
   renderDashboard();
   renderConfig();
   renderTasks();
+  renderGantt();
   renderPurchases();
   renderCalculators();
   renderComments();

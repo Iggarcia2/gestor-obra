@@ -191,7 +191,7 @@ window.FirebaseRepositorio = (()=>{
       if(project?.project?.id!==id)return;
       applyChanges(project.tasks,s);
       ordenarTareas(project.tasks);
-      renderDashboard();renderTasks();
+      renderDashboard();renderTasks();renderGantt();
     },errorListener));
     unsubscribers.push(obraRef(id).collection("compras").onSnapshot(s=>{
       if(project?.project?.id!==id)return;

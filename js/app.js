@@ -86,10 +86,10 @@ function irAPagina(page){
   currentPage=page;
   $$(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===page));
   $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
+  if(page==="gantt"&&project)renderGantt();
 }
 
 function wireUi(){
-  $("#legendBtn").addEventListener("click",openLegend);
   $("#modalClose").onclick=closeModal;
   $("#modalBackdrop").addEventListener("click",e=>{if(e.target===$("#modalBackdrop"))closeModal();});
   $$(".nav button").forEach(b=>b.addEventListener("click",()=>irAPagina(b.dataset.page)));

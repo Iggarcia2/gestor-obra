@@ -167,7 +167,12 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   await a.click("#shareForm button[type=submit]");
   await a.waitForFunction(e => document.querySelector("#shareCard").textContent.includes(e), BETO.email);
   if (process.env.CAPTURAS) await (await a.$("#shareCard")).screenshot({path: `${process.env.CAPTURAS}/compartir.png`});
-  const miembros = await admin(f => getDoc(doc(f, "obras", obraA)).then(s => s.data().miembros));
+  // La lista se ve en pantalla antes de que el servidor confirme: se espera a la confirmación.
+  let miembros = [];
+  for (let i = 0; i < 50 && miembros.length < 2; i++) {
+    miembros = await admin(f => getDoc(doc(f, "obras", obraA)).then(s => s.data().miembros));
+    if (miembros.length < 2) await new Promise(r => setTimeout(r, 200));
+  }
   assert.deepEqual(miembros, [ANA.email, BETO.email]);
 
   // 6) Beto recarga, ve las dos obras, abre la de Ana y recibe cambios en tiempo real.

@@ -163,6 +163,50 @@ test("insertar muchas veces en el mismo hueco no rompe el orden", {skip}, async 
   assert.equal(ok, true);
 });
 
+test("la leyenda de colores está a la vista y los campos se leen en modo oscuro", {skip}, async t => {
+  const page = await abrir(t, {colorScheme: "dark"});
+  assert.equal(await page.$("#legendBtn"), null);
+  assert.ok(await page.isVisible(".sidebar .legend"));
+  await irA(page, "calculators");
+  const [fondo, texto] = await page.$eval("#page-calculators input", e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+  assert.equal(fondo, "rgb(255, 255, 255)");
+  assert.equal(texto, "rgb(31, 41, 51)");
+});
+
+test("los coeficientes muestran la referencia y el valor propio manda", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "calculators");
+  const ladrillos = '[aria-label="Valor de Ladrillos por m² de muro"]';
+  assert.equal(await page.inputValue(ladrillos), "15");
+  assert.equal(await page.evaluate(() => project.coefficients[0].value), null);
+  await page.fill(ladrillos, "16");
+  await page.press(ladrillos, "Tab");
+  await page.reload(); await listo(page); await irA(page, "calculators");
+  assert.equal(await page.inputValue(ladrillos), "16");
+  assert.match(await page.textContent("#page-calculators"), /referencia: 15/);
+});
+
+test("el Gantt ordena por lógica de obra y usa fechas solo si las hay", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "gantt");
+  assert.equal(await page.isDisabled('.segmentos button:nth-child(2)'), true);
+  const orden = await page.$$eval("#page-gantt [data-paquete]", e => e.map(x => x.dataset.paquete.slice(0, 2)));
+  assert.equal(orden[0], "00");
+  assert.ok(orden.indexOf("07") < orden.indexOf("05"), "la sanitaria arranca antes que la mampostería");
+  assert.equal(orden.at(-1), "17");
+  await page.click('[data-paquete="03 Fundaciones"]');
+  const izquierdas = await page.$$eval(".gantt-tarea", e => e.map(x => parseFloat(x.style.left)));
+  const aplican = await page.evaluate(() => project.tasks.filter(t => t.package === "03 Fundaciones" && isApplicable(t)).length);
+  assert.equal(izquierdas.length, aplican);
+  assert.deepEqual(izquierdas, [...izquierdas].sort((a, b) => a - b));
+  await page.click(".gantt-tarea");
+  await page.fill("#taskForm [name=targetDate]", "2027-03-10");
+  await page.click("#modalActions .primary");
+  assert.match(await page.textContent(".gantt-fecha"), /10\/3\/2027/);
+  await page.click('.segmentos button:nth-child(2)');
+  assert.equal(await page.$$eval(".gantt-hito", e => e.length), 1);
+});
+
 test("las tareas manuales anteriores van al final de su paquete", {skip}, async t => {
   const page = await abrir(t);
   assert.deepEqual(await page.evaluate(() => {
