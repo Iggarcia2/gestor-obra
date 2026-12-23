@@ -380,3 +380,22 @@ test("a una compra se le puede cambiar el nombre y el paquete", {skip}, async t 
   await page.reload(); await listo(page);
   assert.equal(await page.evaluate(x => project.purchases.find(c => c.id === x).package, id), "17 Exteriores");
 });
+
+test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, async t => {
+  const page = await abrir(t);
+  await page.evaluate(() => {
+    const [a, b, c] = project.purchases;
+    Object.assign(a, {status: "En fabricación"});
+    Object.assign(b, {status: "Cotizando", arrived: "Sí"});
+    Object.assign(c, {status: "Cotizando"});
+  });
+  await irA(page, "purchases");
+  await page.evaluate(() => renderPurchases());
+  const estado = id => `#page-purchases tr:has([data-compra="${id}"]) .compra-estado`;
+  const ids = await page.evaluate(() => project.purchases.slice(0, 3).map(p => p.id));
+  assert.deepEqual(await page.$$eval(`${estado(ids[0])} option`, e => e.map(x => x.textContent)), ["Falta pedir", "Pedido", "Recibido", "No va"]);
+  assert.deepEqual(await Promise.all(ids.map(id => page.inputValue(estado(id)))), ["Pedido", "Recibido", "A definir"]);
+  assert.doesNotMatch(await page.textContent("#page-purchases thead"), /Llegó/);
+  await page.selectOption(estado(ids[1]), "Pedido");
+  assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
+});

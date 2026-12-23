@@ -7,7 +7,14 @@ const YESNO = ["Sí","No"];
 // Texto en pantalla de cada estado. El valor guardado no cambia.
 const etiquetaEstado = s => s==="Lista 🟢" ? "Para empezar 🟢" : s;
 const opcionesEstado = actual => STATUSES.map(s=>`<option value="${s}" ${actual===s?"selected":""}>${etiquetaEstado(s)}</option>`).join("");
-const PURCHASE_STATES = ["A definir","Cotizando","Pedido","En fabricación","Listo para retirar/entregar","Recibido","Cancelado"];
+// Cuatro estados, [valor guardado, texto]. Los intermedios de antes se muestran en el que corresponde
+// y no se reescriben hasta que alguien elige otro.
+const ESTADOS_COMPRA = [["A definir","Falta pedir"],["Pedido","Pedido"],["Recibido","Recibido"],["Cancelado","No va"]];
+function estadoCompra(p){
+  if(p.status==="Cancelado") return "Cancelado";
+  if(p.status==="Recibido"||p.arrived==="Sí") return "Recibido";
+  return ["Pedido","En fabricación","Listo para retirar/entregar"].includes(p.status) ? "Pedido" : "A definir";
+}
 
 let project = null;
 let currentFileHandle = null;

@@ -69,7 +69,10 @@ button{cursor:pointer}
 .compra-item{display:block;width:285px;font-weight:650}.compra-paquete{display:block;width:285px;margin-top:4px;font-size:12px;color:var(--muted)}
 #page-purchases th,#page-purchases td{padding-left:5px;padding-right:5px}#page-purchases td:first-child{white-space:nowrap}
 #page-purchases td>select:not(.compra-paquete){width:118px}#page-purchases input[type=number]{width:52px!important}
-#page-purchases td:last-child>select{width:64px}
+.compra-estado{font-weight:650}
+.compra-estado.estado-pedido{background:var(--blue-bg);color:var(--blue)}
+.compra-estado.estado-recibido{background:var(--ok);color:#fff}
+.compra-estado.estado-nova{background:var(--intrinsic);color:var(--muted)}
 .quick-owner{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 8px;font-size:12px;min-width:84px}
 .quick-status{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 28px 6px 8px;font-size:12px;font-weight:650;min-width:150px}
 .quick-status.status-blocked{background:var(--danger-bg);border-color:#efb5af;color:var(--danger)}
