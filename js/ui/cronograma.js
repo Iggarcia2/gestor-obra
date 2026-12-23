@@ -23,6 +23,14 @@ function ganttPaquetes(){
 }
 const atrasada = t => VISTAS_TAREAS.atrasadas.test(t);
 const claseBarra = t => atrasada(t)?"blocked":badgeClass(t.status);
+// La barra del paquete se reparte según el estado de sus tareas; lo pendiente queda en gris.
+const SEGMENTOS = [["done","terminadas"],["progress","en curso"],["review","esperando control"],["blocked","bloqueadas o atrasadas"],["ready","para empezar"]];
+function barraPaquete(tareas,izquierda,ancho,alerta){
+  const n={};tareas.forEach(t=>{const c=claseBarra(t);n[c]=(n[c]||0)+1;});
+  const usados=SEGMENTOS.filter(([c])=>n[c]);
+  const detalle=usados.map(([c,texto])=>`${n[c]} ${texto}`).concat(`${tareas.length} en total`).join(" · ");
+  return `<span class="gantt-barra ${alerta?"alerta":""}" role="img" title="${detalle}" aria-label="${detalle}" style="left:${pctCss(izquierda)};width:${pctCss(ancho)}">${usados.map(([c])=>`<i class="${c}" style="width:${pctCss(n[c]/tareas.length*100)}"></i>`).join("")}</span>`;
+}
 const pctCss = n => `${Math.round(n*1000)/1000}%`;
 
 // Escala de fechas: del primer al último dato cargado, con un margen de 3 días.
@@ -57,16 +65,16 @@ function renderGantt(){
     let barra;
     if(porFechas){
       const f=p.tareas.map(t=>t.targetDate).filter(Boolean).sort();
-      barra=f.length?`<span class="gantt-barra ${mal?"alerta":""}" style="left:${pctCss(escala.x(f[0]))};width:${pctCss(escala.x(f[f.length-1])-escala.x(f[0]))}"><i style="width:${hechas/p.tareas.length*100}%"></i></span>`:`<span class="gantt-sinfecha">sin fechas</span>`;
+      barra=f.length?barraPaquete(p.tareas,escala.x(f[0]),escala.x(f[f.length-1])-escala.x(f[0]),mal):`<span class="gantt-sinfecha">sin fechas</span>`;
     }else{
       const [a,b]=p.etapas;
-      barra=`<span class="gantt-barra ${mal?"alerta":""}" style="left:${pctCss((a-1)/n*100)};width:${pctCss((b-a+1)/n*100)}"><i style="width:${hechas/p.tareas.length*100}%"></i></span>`;
+      barra=barraPaquete(p.tareas,(a-1)/n*100,(b-a+1)/n*100,mal);
     }
     let html=`<div class="gantt-fila paquete"><button class="gantt-nombre" aria-expanded="${abierto}" data-paquete="${esc(p.nombre)}" onclick="abrirPaqueteGantt(this.dataset.paquete)"><span>${abierto?"▾":"▸"} ${esc(p.nombre)}</span><small>${hechas}/${p.tareas.length}</small></button><div class="gantt-pista">${hoy}${barra}</div></div>`;
     if(!abierto)return html;
     const [a,b]=p.etapas, ancho=(b-a+1)/n*100/p.tareas.length;
     html+=p.tareas.map((t,i)=>{
-      const detalle=`${taskDisplayId(t)} · ${t.name} · ${t.status}${t.targetDate?` · ${fmtDate(t.targetDate)}`:""}`;
+      const detalle=`${taskDisplayId(t)} · ${t.name} · ${etiquetaEstado(t.status)}${t.targetDate?` · ${fmtDate(t.targetDate)}`:""}`;
       let marca="";
       if(porFechas){
         marca=t.targetDate?`<button class="gantt-hito ${claseBarra(t)}" style="left:${pctCss(escala.x(t.targetDate))}" title="${esc(detalle)}" aria-label="${esc(detalle)}" onclick="openTask('${t.id}')"></button>`:`<span class="gantt-sinfecha">sin fecha</span>`;
@@ -89,7 +97,7 @@ function renderGantt(){
     </div>
     <button class="btn" onclick="abrirTodoGantt()">${ganttAbiertos.size?"Cerrar todo":"Abrir todo"}</button>
    </div></div>
-  <div class="gantt-claves"><span><i class="done"></i>Terminada</span><span><i class="progress"></i>En curso</span><span><i class="blocked"></i>Bloqueada o atrasada</span><span><i class="review"></i>Espera control</span><span><i class="pending"></i>Pendiente</span></div>
+  <div class="gantt-claves"><span><i class="done"></i>Terminada</span><span><i class="progress"></i>En curso</span><span><i class="blocked"></i>Bloqueada o atrasada</span><span><i class="review"></i>Espera control</span><span><i class="ready"></i>Para empezar</span><span><i class="pending"></i>Pendiente</span></div>
   <div class="gantt card ${porFechas?"por-fechas":""}" id="ganttScroll"><div class="gantt-tabla">
    <div class="gantt-fila cabecera"><div class="gantt-nombre">Paquete</div><div class="gantt-pista ${porFechas?"":"etapas"}">${cabecera}</div></div>
    ${paquetes.map(filaPaquete).join("")||'<div class="empty">No hay tareas que apliquen.</div>'}

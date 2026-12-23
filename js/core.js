@@ -4,6 +4,9 @@ const STORAGE_PREFIX = "gestorObra.v04";
 const LEGACY_STORAGE_KEY = "gestorObraV01.currentProject";
 const STATUSES = ["Pendiente","Lista 🟢","En curso","Bloqueada 🔴","Espera control ⚠️","Terminada ✅","No aplica"];
 const YESNO = ["Sí","No"];
+// Texto en pantalla de cada estado. El valor guardado no cambia.
+const etiquetaEstado = s => s==="Lista 🟢" ? "Para empezar 🟢" : s;
+const opcionesEstado = actual => STATUSES.map(s=>`<option value="${s}" ${actual===s?"selected":""}>${etiquetaEstado(s)}</option>`).join("");
 const PURCHASE_STATES = ["A definir","Cotizando","Pedido","En fabricación","Listo para retirar/entregar","Recibido","Cancelado"];
 
 let project = null;

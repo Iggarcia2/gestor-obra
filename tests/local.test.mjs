@@ -207,6 +207,32 @@ test("el Gantt ordena por lógica de obra y usa fechas solo si las hay", {skip},
   assert.equal(await page.$$eval(".gantt-hito", e => e.length), 1);
 });
 
+test("cada estado marcado se ve en el Gantt aunque el paquete esté cerrado", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  for (const [cod, estado] of [["T-001", "Terminada ✅"], ["T-002", "Lista 🟢"], ["T-003", "En curso"], ["T-004", "Bloqueada 🔴"]])
+    await page.selectOption(`${fila(cod)} .quick-status`, estado);
+  await irA(page, "gantt");
+  const paquete = '.gantt-fila.paquete:has([data-paquete^="00"])';
+  assert.equal(await page.textContent(`${paquete} small`), "1/18");
+  assert.deepEqual(await page.$$eval(`${paquete} .gantt-barra i`, e => e.map(x => x.className)), ["done", "progress", "blocked", "ready"]);
+});
+
+test("marcar un estado en una tarea «A definir» la hace contar", {skip}, async t => {
+  const page = await abrir(t);
+  assert.deepEqual(await page.evaluate(async () => {
+    const x = project.tasks.find(t => t.applies === "A definir" && t.requiresReview !== "Sí");
+    await updateTaskStatusQuick(x.id, "Terminada ✅");
+    return [x.applies, x.status, isApplicable(x)];
+  }), ["Sí", "Terminada ✅", true]);
+});
+
+test("la lista de tareas no tiene un scroll propio además del de la página", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "tasks");
+  assert.equal(await page.$eval("#taskList .table-wrap", e => e.scrollHeight - e.clientHeight), 0);
+});
+
 test("las tareas manuales anteriores van al final de su paquete", {skip}, async t => {
   const page = await abrir(t);
   assert.deepEqual(await page.evaluate(() => {
