@@ -34,12 +34,13 @@
   </aside>
   <main class="main">
     <header class="topbar">
-      <div class="project-title">
-        <strong id="topProjectName">Gestor de Obra</strong>
+      <div class="obra-actual">
+        <label class="obra-picker"><span>Estás en la obra</span>
+          <select id="projectSelect" class="project-select" title="Cambiar de obra"><option>Cargando obras…</option></select>
+        </label>
         <span id="saveState">Inicializando…</span>
       </div>
       <div class="top-actions">
-        <select id="projectSelect" class="project-select" title="Cambiar de obra"><option>Cargando obras…</option></select>
         <span id="storageMode" class="storage-mode"></span>
         <span id="sessionUser" class="session-user hidden"></span>
         <button class="btn hidden" id="logoutBtn" title="Cerrar sesión">Salir</button>

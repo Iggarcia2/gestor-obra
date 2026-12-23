@@ -288,3 +288,24 @@ test("cancelar «Nueva obra» no crea nada", {skip}, async t => {
   await page.click("#newBtn");
   assert.equal(await page.$$eval("#projectSelect option", e => e.length), 1);
 });
+
+test("la obra abierta se ve grande y cada obra tiene su color", {skip}, async t => {
+  const page = await abrir(t);
+  const color = () => page.$eval(".obra-picker", e => getComputedStyle(e).backgroundColor);
+  const nombre = () => page.$eval("#projectSelect", e => e.selectedOptions[0].textContent);
+  const primera = {id: await page.inputValue("#projectSelect"), color: await color()};
+  await page.evaluate(() => createNewProject()); // el diálogo se acepta vacío
+  await page.waitForFunction(id => project.project.id !== id, primera.id);
+  assert.notEqual(await color(), primera.color);
+  assert.equal(await nombre(), "Nueva obra");
+  await page.evaluate(() => Repositorio.guardarConfiguracion("Nombre de obra", "Casa Norte"));
+  assert.equal(await nombre(), "Casa Norte");
+  await page.selectOption("#projectSelect", primera.id);
+  await page.waitForFunction(id => project.project.id === id, primera.id);
+  assert.equal(await color(), primera.color);
+  // En el celular queda fija arriba al bajar por la lista.
+  await page.setViewportSize({width: 390, height: 844});
+  await irA(page, "tasks");
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  assert.equal(await page.$eval("#projectSelect", e => e.getBoundingClientRect().top > 0 && e.getBoundingClientRect().bottom < 120), true);
+});

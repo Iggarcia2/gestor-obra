@@ -10,6 +10,7 @@ async function refreshProjectSelector(){
     return `<option value="${esc(o.id)}">${esc(o.name||"Proyecto")}${esc(suffix)}</option>`;
   }).join("");
   if(project?.project?.id)select.value=project.project.id;
+  asignarColores(obras);pintarObra();
 }
 
 async function createNewProject(){
@@ -32,7 +33,7 @@ async function switchProject(id){
   try{
     await Repositorio.cambiarObra(id);
     renderAll();
-    toast("Obra cambiada");
+    toast(`Ahora estás en «${project.project.name}»`);
   }catch(err){alert("No se pudo abrir la obra: "+err.message);}
 }
 

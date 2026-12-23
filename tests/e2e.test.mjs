@@ -230,6 +230,18 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   assert.deepEqual(duenos, ["Ambos"]);
   assert.equal(marca, true);
 
+  // «Nueva obra» se guarda en la nube, y lo que se cambia después queda solo en ella.
+  await a.evaluate(() => createNewProject());
+  await a.waitForFunction(id => project.project.id !== id, obraA);
+  await esperarSincronizado(a);
+  const obraNueva = await a.evaluate(() => project.project.id);
+  await a.evaluate(id => updateTaskOwnerQuick(id, "Igna"), tareaId);
+  await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+  const leer = (obra) => admin(f => getDoc(doc(f, "obras", obra, "tareas", tareaId)).then(s => s.data().owner));
+  assert.equal(await leer(obraNueva), "Igna");
+  assert.equal(await leer(obraA), "Ambos");
+  assert.equal(await a.$eval("#projectSelect", e => e.value), obraNueva);
+
   // 10) Cerrar sesión vuelve al login.
   await a.click("#logoutBtn");
   await a.waitForSelector("#loginOverlay #loginEmail", {timeout: 15000});

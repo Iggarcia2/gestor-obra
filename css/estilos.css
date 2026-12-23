@@ -30,7 +30,11 @@ button{cursor:pointer}
 .swatch{width:13px;height:13px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.12)}
 .main{min-width:0}
 .topbar{position:sticky;top:0;z-index:15;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 18px}
-.project-title{min-width:0}.project-title strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.project-title span{font-size:12px;color:var(--muted)}
+.topbar{--obra:#b4540a;border-bottom:5px solid var(--obra)}
+.obra-actual{display:flex;align-items:center;gap:12px;min-width:0}
+.obra-actual>span{font-size:12px;color:var(--muted)}
+.obra-picker{display:flex;flex-direction:column;gap:3px;background:var(--obra);color:#fff;border-radius:12px;padding:7px 9px 9px;min-width:0;box-shadow:var(--shadow)}
+.obra-picker>span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-left:2px}
 .top-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .btn{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:9px;padding:8px 10px}
 .btn:hover{background:#f8faf9}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent2)}
@@ -201,6 +205,14 @@ tr.clickable:hover td{background:#fafcfb}
  .topbar{position:relative;align-items:flex-start}.top-actions{justify-content:flex-start}.content{padding:12px}
  .kpis{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr 1fr}.config-fields,.package-grid,.form-grid{grid-template-columns:minmax(0,1fr)}.span2,.span3{grid-column:auto}
 }
-.project-select{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px;max-width:230px;min-width:150px}
+.project-select{border:0;background:#fff;color:var(--obra);border-radius:8px;padding:7px 9px;font-size:19px;font-weight:800;width:320px;max-width:100%;cursor:pointer}
 .storage-mode{font-size:11px;color:var(--muted);white-space:nowrap}
-@media(max-width:760px){.project-select{max-width:100%;min-width:0;flex:1}.storage-mode{width:100%}}
+@media(max-width:1100px){.project-select{width:220px}.obra-actual{flex-direction:column;align-items:flex-start;gap:4px}}
+/* En el celular la barra de arriba no queda fija, pero la obra sí. */
+@media(max-width:760px){
+ .topbar{display:contents}
+ .obra-actual{position:sticky;top:0;z-index:15;align-items:stretch;background:#fff;padding:8px 12px;border-bottom:5px solid var(--obra)}
+ .project-select{width:100%}
+ .top-actions{padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
+ .storage-mode{width:100%}
+}

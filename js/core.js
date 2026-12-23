@@ -57,6 +57,22 @@ function conNombres(x){
   return x;
 }
 
+// Cada obra tiene su color, según el orden en que se crearon, para no confundirlas.
+const COLORES_OBRA = ["#b4540a","#1d4ed8","#7e22ce","#be185d","#0e7490","#475569"];
+let colorDeObra = {};
+function asignarColores(obras){
+  colorDeObra={};
+  [...obras].sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))||String(a.id).localeCompare(String(b.id)))
+    .forEach((o,i)=>{colorDeObra[o.id]=COLORES_OBRA[i%COLORES_OBRA.length];});
+}
+function pintarObra(){
+  const id=project?.project?.id; if(!id)return;
+  $(".topbar")?.style.setProperty("--obra",colorDeObra[id]||COLORES_OBRA[0]);
+  const opcion=[...($("#projectSelect")?.options||[])].find(o=>o.value===id);
+  // El nombre puede cambiar desde Configuración u otro equipo. Si hay dos iguales se conserva el sufijo.
+  if(opcion && !opcion.textContent.includes(" · "))opcion.textContent=project.project.name||"Proyecto";
+}
+
 function emptyProject(){
   return {
     schemaVersion:"0.2",
@@ -139,7 +155,7 @@ function markDirty(msg=textoPendiente()){
   dirty=true;
   if(project?.project) project.project.updatedAt=nowISO();
   const s=$("#saveState"); if(s)s.textContent=msg;
-  const t=$("#topProjectName"); if(t)t.textContent=project?.project?.name||"Proyecto";
+  pintarObra();
 }
 function markSaved(msg="Guardado"){
   dirty=false;
@@ -263,7 +279,7 @@ function renderAll(){
   renderHelp();
 }
 function renderTop(){
-  const t=$("#topProjectName"); if(t)t.textContent=project?.project?.name||configValue("Nombre de obra")||"Proyecto";
+  pintarObra();
   const u=$("#activeUser"); if(u)u.value=project?.project?.activeUser||"Juan";
   const p=$("#projectSelect"); if(p && project?.project?.id)p.value=project.project.id;
   const m=$("#storageMode"); if(m && window.Repositorio)m.textContent=Repositorio.nombre();
