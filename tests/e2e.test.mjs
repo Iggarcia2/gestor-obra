@@ -132,6 +132,11 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   await a.evaluate(id => Repositorio.actualizarTarea(id, {status: "En curso"}), tareaId);
   const tA = await admin(f => getDoc(doc(f, "obras", obraA, "tareas", tareaId)).then(s => s.data()));
   assert.equal(tA.status, "En curso");
+  // Los montos de tareas y compras quedan en la nube.
+  const compraId = await a.evaluate(() => project.purchases[0].id);
+  await a.evaluate(([t, c]) => Promise.all([Repositorio.actualizarTarea(t, {monto: 250000}), Repositorio.actualizarCompra(c, {monto: 85000})]), [tareaId, compraId]);
+  assert.equal(await admin(f => getDoc(doc(f, "obras", obraA, "tareas", tareaId)).then(s => s.data().monto)), 250000);
+  assert.equal(await admin(f => getDoc(doc(f, "obras", obraA, "compras", compraId)).then(s => s.data().monto)), 85000);
   const comId = await a.evaluate(async id => {
     const c = {id: uid(), date: nowISO(), author: "Ana", taskId: id, text: "Arrancamos"};
     await Repositorio.agregarComentario(c);

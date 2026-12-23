@@ -30,13 +30,25 @@ function updateTaskOwnerQuick(id,value){
   const t=project.tasks.find(x=>x.id===id);
   if(t&&!esDeLaPersona(t))toast(`${taskDisplayId(t)} pasó a ${value}: sale de las tareas de ${persona}.`);
 }
+function anotarEnTarea(id,campo,input){
+  const value=campo==="monto"?leerMonto(input.value):input.value.trim();
+  input.value=campo==="monto"?montoTexto(value):value;
+  enSegundoPlano(Repositorio.actualizarTarea(id,{[campo]:value}));
+  renderDashboard();renderTaskList();
+}
+function verGasto(nombre){
+  if(persona!=="Ambos")verComo("Ambos"); // el total es de toda la obra
+  filters={...filtrosVacios(),gasto:nombre};taskPage=1;
+  renderTasks();irAPagina("tasks");window.scrollTo(0,0);
+}
 function tareasFiltradas(){
  const q=filters.q.trim().toLowerCase(), vista=VISTAS_TAREAS[filters.vista];
  return project.tasks.filter(t=>
-   (!q || [taskDisplayId(t),t.id,t.name,t.package,legible(t.package),t.subpackage,t.currentComment].some(v=>String(v||"").toLowerCase().includes(q)))
+   (!q || [taskDisplayId(t),t.id,t.name,t.package,legible(t.package),t.subpackage,t.executor,t.currentComment].some(v=>String(v||"").toLowerCase().includes(q)))
     &&(!filters.package||t.package===filters.package)&&(!filters.status||t.status===filters.status)
     &&(!filters.owner||t.owner===filters.owner)&&(!filters.zone||t.zone===filters.zone)
-    &&(!vista||vista.test(t))&&esDeLaPersona(t));
+    &&(!vista||vista.test(t))&&esDeLaPersona(t)
+    &&(filters.gasto===null||(num(t.monto)>0&&(t.executor||"")===filters.gasto)));
 }
 // El buscador y los filtros se crean una sola vez y después solo se actualiza la
 // lista: si se redibujaran, el campo perdería el cursor con cada letra.
@@ -67,17 +79,19 @@ function renderTaskFilters(){
   sel.value=filters[k];
  });
  const vista=VISTAS_TAREAS[filters.vista];
- $("#taskVista").innerHTML=avisoPersona()+(vista?`<button class="btn vista-chip" onclick="setTaskFilter('vista','')">Mostrando: <b>${esc(vista.titulo)}</b> · Ver todas ✕</button>`:"");
+ const gasto=filters.gasto===null?"":`<button class="btn vista-chip" onclick="setTaskFilter('gasto',null)">Gastos de <b>${esc(filters.gasto||"sin contratista")}</b> · Ver todas ✕</button>`;
+ $("#taskVista").innerHTML=avisoPersona()+gasto+(vista?`<button class="btn vista-chip" onclick="setTaskFilter('vista','')">Mostrando: <b>${esc(vista.titulo)}</b> · Ver todas ✕</button>`:"");
 }
 let arrastrando=null, listaPendiente=false;
 function renderTaskList(){
+ if(escribiendo($("#taskList"),renderTaskList))return;
  // Un cambio de otra persona no debe cortar un arrastre en curso.
  if(arrastrando){listaPendiente=true;return;}
  const list=tareasFiltradas();
  const pages=Math.max(1,Math.ceil(list.length/taskPageSize)); if(taskPage>pages)taskPage=pages;
  const start=(taskPage-1)*taskPageSize; const page=list.slice(start,start+taskPageSize);
  $("#taskList").innerHTML=`
- <div class="table-wrap"><table class="task-table"><thead><tr><th class="col-orden">Orden${page.length?`<button class="insertar" title="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" aria-label="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" onclick="openNewTask('${page[0].id}','antes')">+</button>`:""}</th><th>ID</th><th>Paquete</th><th>Tarea</th><th>Zona</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Control</th><th>¿Se puede hacer?</th></tr></thead><tbody>
+ <div class="table-wrap"><table class="task-table"><thead><tr><th class="col-orden">Orden${page.length?`<button class="insertar" title="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" aria-label="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" onclick="openNewTask('${page[0].id}','antes')">+</button>`:""}</th><th>ID</th><th>Paquete</th><th>Tarea</th><th>Zona</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Contratista y monto</th><th>Control</th><th>¿Se puede hacer?</th></tr></thead><tbody>
  ${page.map((t,i)=>{const r=taskReady(t),n=start+i,cod=esc(taskDisplayId(t));return`<tr class="clickable" data-id="${esc(t.id)}" onclick="openTask('${t.id}')">
   <td class="col-orden" onclick="event.stopPropagation()"><div class="orden">
    <span class="agarre" draggable="true" title="Arrastrar para mover">⠿</span>
@@ -87,9 +101,11 @@ function renderTaskList(){
   </div><button class="insertar" title="Insertar una tarea después de ${cod}" aria-label="Insertar una tarea después de ${cod}" onclick="openNewTask('${t.id}','despues')">+</button></td>
   <td class="cell-intrinsic nowrap"><b>${cod}</b></td><td class="cell-intrinsic">${esc(legible(t.package))}</td><td class="cell-intrinsic">${esc(t.name)}</td>
   <td class="cell-editable">${esc(t.zone||"—")}</td><td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-owner" aria-label="Responsable de ${cod}" onchange="updateTaskOwnerQuick('${t.id}',this.value)">${t.owner?"":'<option selected value="">—</option>'}${opcionesPersona(t.owner)}</select></td><td class="cell-editable">${fmtDate(t.targetDate)}</td>
-  <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${opcionesEstado(t.status)}</select></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
-  <td class="cell-computed">${r.ok?'<span class="badge ready">Sí</span>':`<span class="badge pending">No</span>`}</td></tr>`}).join("")||'<tr><td colspan="10" class="empty">No hay resultados.</td></tr>'}
+  <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${opcionesEstado(t.status)}</select></td>
+  <td class="cell-editable gasto-tarea" onclick="event.stopPropagation()"><input class="anotar monto" inputmode="decimal" placeholder="$ monto" aria-label="Monto de ${cod}" value="${montoTexto(t.monto)}" onchange="anotarEnTarea('${t.id}','monto',this)"><input class="anotar contratista" list="contratistas" placeholder="Contratista" aria-label="Contratista de ${cod}" value="${esc(t.executor||"")}" onchange="anotarEnTarea('${t.id}','executor',this)"></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
+  <td class="cell-computed">${r.ok?'<span class="badge ready">Sí</span>':`<span class="badge pending">No</span>`}</td></tr>`}).join("")||'<tr><td colspan="11" class="empty">No hay resultados.</td></tr>'}
  </tbody></table></div>
+ <datalist id="contratistas">${uniqueTask("executor").map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
  <div class="pagination"><span>Mostrando ${list.length?start+1:0}–${Math.min(start+taskPageSize,list.length)} de ${list.length}</span><div><button onclick="changeTaskPage(-1)">Anterior</button> <span style="padding:0 7px">Página ${taskPage}/${pages}</span> <button onclick="changeTaskPage(1)">Siguiente</button></div></div>`;
 }
 function setTaskFilter(k,v){filters[k]=v;taskPage=1;renderTaskFilters();renderTaskList();}
@@ -231,7 +247,8 @@ function openTaskForm(t,nueva=false){
 
   <div class="field"><label>Aplica</label>${selectHtml("applies",t.applies||"Sí",t.applies==="A definir"?[...YESNO,"A definir"]:YESNO)}</div>
   <div class="field"><label>Ambiente / Zona</label>${inputHtml("zone",t.zone)}</div>
-  <div class="field"><label>Equipo ejecutor</label>${inputHtml("executor",t.executor)}</div>
+  <div class="field"><label>Contratista / quién ejecuta</label>${inputHtml("executor",t.executor)}</div>
+  <div class="field"><label>Monto ($)</label><input name="monto" inputmode="decimal" value="${montoTexto(t.monto)}"></div>
 
   <div class="field"><label>Responsable gestión</label>${selectHtml("owner",t.owner||"Ambos",PERSONAS)}</div>
   <div class="field"><label>Fecha objetivo</label>${inputHtml("targetDate",t.targetDate,"date")}</div>
@@ -265,9 +282,10 @@ function historialHtml(id){
 function leerFicha(t){
  const f=new FormData($("#taskForm"));
  const campos={};
- ["evaluateForTemplate","package","subpackage","type","name","applies","zone","executor","owner","targetDate","status","requiresReview","reviewed","advancePurchase","materialNeededDate","anticipationDays","blockReason","currentComment"].forEach(k=>{
+ ["evaluateForTemplate","package","subpackage","type","name","applies","zone","executor","monto","owner","targetDate","status","requiresReview","reviewed","advancePurchase","materialNeededDate","anticipationDays","blockReason","currentComment"].forEach(k=>{
    if(f.has(k))campos[k]=f.get(k);
  });
+ if("monto" in campos) campos.monto=leerMonto(campos.monto);
  if(campos.applies==="No") campos.status="No aplica";
  if(campos.applies==="Sí"&&campos.status==="No aplica")campos.status="Pendiente";
  campos.manageStartDate=campos.materialNeededDate?addDays(campos.materialNeededDate,-num(campos.anticipationDays)):"";

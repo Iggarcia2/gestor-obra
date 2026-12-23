@@ -398,7 +398,7 @@ test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, a
   assert.doesNotMatch(await page.textContent("#page-purchases thead"), /Llegó|Necesario|Plazo|Alerta/);
   await page.click("#page-purchases .page-head button:has-text('Ver fechas')");
   assert.match(await page.textContent("#page-purchases thead"), /Necesario.*Plazo.*Alerta.*Estado/);
-  assert.equal(await page.$$eval("#page-purchases tbody tr:first-child td", e => e.length), 9);
+  assert.equal(await page.$$eval("#page-purchases tbody tr:first-child td", e => e.length), 10);
   await page.selectOption(estado(ids[1]), "Pedido");
   assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
 });
@@ -421,4 +421,51 @@ test("las compras siguen el orden de la obra y se filtran por paquete y estado",
   assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
   await page.click("#page-purchases .compra-filtros button");
   assert.equal((await filas()).length, total + 1);
+});
+
+test("los montos se anotan en compras y tareas, y el dashboard los suma", {skip}, async t => {
+  const page = await abrir(t);
+  const anotar = async (nombre, texto) => { await page.fill(`[aria-label="${nombre}"]`, texto); await page.press(`[aria-label="${nombre}"]`, "Tab"); };
+  await irA(page, "tasks");
+  await anotar("Monto de T-001", "250.000");
+  await anotar("Monto de T-002", "$ 1.500,50");
+  await anotar("Contratista de T-002", "Pedro albañil");
+  await irA(page, "purchases");
+  await anotar("Monto de C-001", "85000");
+  assert.equal(await page.inputValue('[aria-label="Monto de C-001"]'), "85.000");
+  assert.match(await page.textContent("#comprasResumen"), /Gastado: \$ 85\.000/);
+  await page.reload(); await listo(page);
+  assert.deepEqual(await page.evaluate(() => [project.tasks[0].monto, project.tasks[1].monto, project.tasks[1].executor, project.purchases.find(c => c.id === "C-001").monto]), [250000, 1500.5, "Pedro albañil", 85000]);
+  const panel = await page.textContent("#page-dashboard");
+  assert.match(panel, /Compras\$ 85\.000/);
+  assert.match(panel, /Total\$ 336\.500,5/);
+  await page.click('.gasto-fila[data-contratista="Pedro albañil"]');
+  assert.deepEqual(await codigos(page), ["T-002"]);
+  await page.click("#taskVista button");
+  assert.equal((await codigos(page)).length, 25);
+  // La ficha muestra y conserva el monto.
+  await page.evaluate(() => openTask("T-001"));
+  assert.equal(await page.inputValue('#taskForm [name="monto"]'), "250.000");
+  await page.click("#modalActions .primary");
+  assert.equal(await page.evaluate(() => project.tasks[0].monto), 250000);
+});
+
+test("redibujar la lista no borra el monto que se está escribiendo", {skip}, async t => {
+  const page = await abrir(t);
+  for (const [pagina, nombre, dibujar] of [["tasks", "Monto de T-001", "renderTaskList"], ["purchases", "Monto de C-001", "renderPurchases"]]) {
+    await irA(page, pagina);
+    const campo = `[aria-label="${nombre}"]`;
+    await page.click(campo);
+    await page.keyboard.type("12");
+    await page.evaluate(f => window[f](), dibujar); // como al llegar un cambio de otro equipo
+    await page.keyboard.type("345");
+    assert.equal(await page.inputValue(campo), "12345");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.inputValue(campo), "12.345");
+  }
+  // Salir tocando un botón no pierde el clic aunque haya un redibujo pendiente.
+  await page.click('[aria-label="Monto de C-001"]');
+  await page.evaluate(() => renderPurchases());
+  await page.click("#page-purchases .page-head button:has-text('Ver fechas')");
+  await page.waitForSelector("#page-purchases th:has-text('Necesario')");
 });
