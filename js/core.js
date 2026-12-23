@@ -46,6 +46,17 @@ function taskDisplayId(t){ return t?.displayId || t?.id || ""; }
 function purchaseDisplayId(p){ return p?.displayId || p?.id || ""; }
 function shortRecordId(prefix, id){ return `${prefix}-${String(id).replace(/-/g,"").slice(0,4).toUpperCase()}`; }
 
+const PERSONAS = ["Juan","Igna","Ambos"];
+const opcionesPersona = actual => (PERSONAS.includes(actual)||!actual?PERSONAS:[...PERSONAS,actual])
+  .map(p=>`<option ${actual===p?"selected":""}>${esc(p)}</option>`).join("");
+// Quien figuraba como «Vos» ahora es «Igna»: se traduce al leer, también lo que guarde una versión vieja.
+const aIgna = v => typeof v==="string" ? v.replace(/\bVos\b/g,"Igna") : v;
+function conNombres(x){
+  ["owner","executor","author","activeUser"].forEach(k=>{if(typeof x[k]==="string")x[k]=aIgna(x[k]);});
+  if(x.controlType==="Responsable")x.value=aIgna(x.value);
+  return x;
+}
+
 function emptyProject(){
   return {
     schemaVersion:"0.2",
@@ -107,6 +118,7 @@ function ensureProjectShape(target=project){
   target.tasks.forEach(t=>{ t.displayId ||= t.id; });
   target.purchases.forEach(p=>{ p.displayId ||= p.id; });
   target.comments.forEach(c=>{ c.id ||= uid(); });
+  [target.project,...target.config,...target.tasks,...target.purchases,...target.comments].forEach(conNombres);
   return target;
 }
 

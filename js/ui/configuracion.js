@@ -17,7 +17,7 @@ function configOptions(type){
   "Agua caliente":["Termotanque a gas","Calefón","Termotanque eléctrico","Combinado","A definir"],
   "Gas":["Red","Garrafa / tanque","No","A definir"],
   "Climatización":["Splits individuales","Sistema central","Radiadores","Piso radiante","No","A definir"],
-  "Responsable":["Juan","Vos","Ambos","Otro"]
+  "Responsable":PERSONAS
  }; return map[type]||null;
 }
 function renderConfig(){

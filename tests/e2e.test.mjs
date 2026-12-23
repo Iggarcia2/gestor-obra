@@ -10,7 +10,7 @@ import {createRequire} from "node:module";
 import {extname, join, normalize} from "node:path";
 import {fileURLToPath} from "node:url";
 import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
-import {doc, getDoc, getDocs, collection} from "firebase/firestore";
+import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -212,6 +212,23 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   // 9) Las reglas básicas se guardan juntas.
   await a.evaluate(() => applyBasicRules());
   await a.waitForFunction(() => !dirty, null, {timeout: 15000});
+
+  // Una obra guardada antes del cambio pasa a «Ambos» en la nube, con las mismas reglas.
+  assert.equal(await admin(f => getDoc(doc(f, "obras", obraA, "config", "general")).then(s => s.data().settings.tareasEnAmbos)), true);
+  await admin(async f => {
+    await setDoc(doc(f, "obras", obraA, "config", "general"), {settings: {purchaseLookAheadWeeks: 6}}, {mergeFields: ["settings"]});
+    await setDoc(doc(f, "obras", obraA, "tareas", tareaId), {owner: "Vos"}, {merge: true});
+  });
+  await a.reload();
+  await esperarSincronizado(a);
+  let duenos, marca;
+  for (let i = 0; i < 50 && !(marca && duenos?.join() === "Ambos"); i++) {
+    duenos = await admin(f => getDocs(collection(f, "obras", obraA, "tareas")).then(s => [...new Set(s.docs.map(d => d.data().owner))]));
+    marca = await admin(f => getDoc(doc(f, "obras", obraA, "config", "general")).then(s => s.data().settings.tareasEnAmbos));
+    if (!(marca && duenos.join() === "Ambos")) await new Promise(r => setTimeout(r, 200));
+  }
+  assert.deepEqual(duenos, ["Ambos"]);
+  assert.equal(marca, true);
 
   // 10) Cerrar sesión vuelve al login.
   await a.click("#logoutBtn");

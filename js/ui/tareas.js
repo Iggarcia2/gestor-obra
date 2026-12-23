@@ -24,6 +24,10 @@ async function updateTaskStatusQuick(id,value){
   enSegundoPlano(Repositorio.actualizarTarea(id,campos));
   renderDashboard();renderTasks();
 }
+function updateTaskOwnerQuick(id,value){
+  enSegundoPlano(Repositorio.actualizarTarea(id,{owner:value}));
+  renderDashboard();renderTasks();
+}
 function tareasFiltradas(){
  const q=filters.q.trim().toLowerCase(), vista=VISTAS_TAREAS[filters.vista];
  return project.tasks.filter(t=>
@@ -80,7 +84,7 @@ function renderTaskList(){
    <button title="Mover a…" aria-label="Mover ${cod} a otro lugar" onclick="openMover('${t.id}')">⇅</button>
   </div><button class="insertar" title="Insertar una tarea después de ${cod}" aria-label="Insertar una tarea después de ${cod}" onclick="openNewTask('${t.id}','despues')">+</button></td>
   <td class="cell-intrinsic nowrap"><b>${cod}</b></td><td class="cell-intrinsic">${esc(t.package)}</td><td class="cell-intrinsic">${esc(t.name)}</td>
-  <td class="cell-editable">${esc(t.zone||"—")}</td><td class="cell-editable">${esc(t.owner||"—")}</td><td class="cell-editable">${fmtDate(t.targetDate)}</td>
+  <td class="cell-editable">${esc(t.zone||"—")}</td><td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-owner" aria-label="Responsable de ${cod}" onchange="updateTaskOwnerQuick('${t.id}',this.value)">${t.owner?"":'<option selected value="">—</option>'}${opcionesPersona(t.owner)}</select></td><td class="cell-editable">${fmtDate(t.targetDate)}</td>
   <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${opcionesEstado(t.status)}</select></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
   <td class="cell-computed">${r.ok?'<span class="badge ready">Sí</span>':`<span class="badge pending">No</span>`}</td></tr>`}).join("")||'<tr><td colspan="10" class="empty">No hay resultados.</td></tr>'}
  </tbody></table></div>
@@ -223,7 +227,7 @@ function openTaskForm(t,nueva=false){
   <div class="field"><label>Ambiente / Zona</label>${inputHtml("zone",t.zone)}</div>
   <div class="field"><label>Equipo ejecutor</label>${inputHtml("executor",t.executor)}</div>
 
-  <div class="field"><label>Responsable gestión</label>${selectHtml("owner",t.owner||"Juan",["Juan","Vos","Ambos"])}</div>
+  <div class="field"><label>Responsable gestión</label>${selectHtml("owner",t.owner||"Ambos",PERSONAS)}</div>
   <div class="field"><label>Fecha objetivo</label>${inputHtml("targetDate",t.targetDate,"date")}</div>
   <div class="field"><label>Estado</label><select name="status">${opcionesEstado(t.status||"Pendiente")}</select></div>
 
@@ -280,7 +284,7 @@ async function saveTask(id){
 // refId + lado ("antes" | "despues"): inserta junto a esa tarea, con su paquete y zona.
 function openNewTask(refId="",lado="despues"){
  const id=uid(), ref=project.tasks.find(x=>x.id===refId);
- const t={id,displayId:shortRecordId("M",id),package:ref?.package||filters.package||project.packages[0]?.name||"",subpackage:ref?.subpackage||"Imprevistos / manual",name:"Nueva tarea",type:"Gestión / Resolver",applies:"Sí",zone:ref?.zone||"Toda la obra",executor:"",owner:"Juan",targetDate:"",status:"Pendiente",requiresReview:"No",reviewed:"No",advancePurchase:"No",materialNeededDate:"",anticipationDays:"",manageStartDate:"",ready:"No",blockReason:"",currentComment:"",evidence:"",origin:"Agregada durante obra",evaluateForTemplate:"Sí"};
+ const t={id,displayId:shortRecordId("M",id),package:ref?.package||filters.package||project.packages[0]?.name||"",subpackage:ref?.subpackage||"Imprevistos / manual",name:"Nueva tarea",type:"Gestión / Resolver",applies:"Sí",zone:ref?.zone||"Toda la obra",executor:"",owner:"Ambos",targetDate:"",status:"Pendiente",requiresReview:"No",reviewed:"No",advancePurchase:"No",materialNeededDate:"",anticipationDays:"",manageStartDate:"",ready:"No",blockReason:"",currentComment:"",evidence:"",origin:"Agregada durante obra",evaluateForTemplate:"Sí"};
  borrador={t,refId:ref?.id||"",lado,lugar:ref?`${lado==="antes"?"antes":"después"} de ${taskDisplayId(ref)} · ${ref.name}`:""};
  openTaskForm(t,true);
 }

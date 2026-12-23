@@ -13,7 +13,9 @@ async function refreshProjectSelector(){
 }
 
 async function createNewProject(){
-  const name=prompt("Nombre del nuevo proyecto:","Nueva obra")||"Nueva obra";
+  const respuesta=prompt("Nombre del nuevo proyecto:","Nueva obra");
+  if(respuesta===null)return; // Cancelar no crea nada
+  const name=respuesta.trim()||"Nueva obra";
   try{
     const template=await cargarPlantillaObra();
     const p=prepararProyectoDesdePlantilla(template,name);

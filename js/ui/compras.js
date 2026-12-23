@@ -13,7 +13,7 @@ function renderPurchases(){
   <td class="cell-editable"><input style="width:65px" type="number" value="${esc(p.bufferDays??"")}" onchange="updatePurchase('${p.id}','bufferDays',this.value)"></td>
   <td class="cell-computed">${fmtDate(start)}</td><td class="cell-computed"><span class="badge ${a.cls}">${esc(a.label)}</span></td>
   <td class="cell-editable"><select onchange="updatePurchase('${p.id}','status',this.value)">${PURCHASE_STATES.map(s=>`<option ${p.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></td>
-  <td class="cell-editable"><select onchange="updatePurchase('${p.id}','owner',this.value)">${["Juan","Vos","Ambos"].map(s=>`<option ${p.owner===s?"selected":""}>${s}</option>`).join("")}</select></td>
+  <td class="cell-editable"><select onchange="updatePurchase('${p.id}','owner',this.value)">${opcionesPersona(p.owner)}</select></td>
   <td class="cell-editable"><select onchange="updatePurchase('${p.id}','arrived',this.value)">${YESNO.map(s=>`<option ${p.arrived===s?"selected":""}>${s}</option>`).join("")}</select></td>
  </tr>`}).join("")}</tbody></table></div>`;
 }

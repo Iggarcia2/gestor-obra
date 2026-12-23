@@ -115,7 +115,10 @@ const RepositorioLocal = (()=>{
     async guardarCalculadoras(obraId,value){setJson(k(obraId,"calculators"),value);},
     async guardarSettings(obraId,value){setJson(k(obraId,"settings"),value);},
     async actualizarTarea(obraId,item){setJson(k(obraId,"tasks",item.id),item);},
-    async actualizarTareas(obraId,cambios){cambios.forEach(({item})=>setJson(k(obraId,"tasks",item.id),item));},
+    async actualizarTareas(obraId,cambios,settings){
+      cambios.forEach(({item})=>setJson(k(obraId,"tasks",item.id),item));
+      if(settings)setJson(k(obraId,"settings"),settings);
+    },
     async crearTarea(obraId,item){setJson(k(obraId,"tasks",item.id),item);},
     async eliminarTarea(obraId,id){localStorage.removeItem(k(obraId,"tasks",id));},
     async actualizarCompra(obraId,item){setJson(k(obraId,"purchases",item.id),item);},
@@ -158,6 +161,16 @@ window.Repositorio = (()=>{
     }
   }
 
+  // Pedido del 2026-12-23: por ahora todas las tareas quedan a cargo de Ambos.
+  // Corre una sola vez por obra: después cada tarea se puede reasignar.
+  async function pasarTareasAAmbos(){
+    if(!project || project.settings.tareasEnAmbos)return;
+    project.settings={...project.settings,tareasEnAmbos:true};
+    const lista=project.tasks.filter(t=>t.owner!=="Ambos").map(item=>({item,campos:{owner:"Ambos"}}));
+    lista.forEach(({item,campos})=>Object.assign(item,campos));markDirty();
+    await persistAndTouch(()=>adapter.actualizarTareas(obraId(),lista,project.settings)).catch(fail);
+  }
+
   return {
     async inicializar(){
       // Con Firebase activado nunca se cae en silencio a datos locales: parecería otra obra.
@@ -170,7 +183,7 @@ window.Repositorio = (()=>{
         mode="firebase";
       }
       const loaded=await adapter.inicializar().catch(fail);
-      if(loaded)setProject(loaded);
+      if(loaded){setProject(loaded);enSegundoPlano(pasarTareasAAmbos());}
       return loaded;
     },
     modo(){return mode;},
@@ -199,10 +212,16 @@ window.Repositorio = (()=>{
       if(!loaded)throw new Error("No se encontró la obra seleccionada.");
       setProject(loaded);
       markSaved(mode==="firebase"?"Sincronizado":"Guardado local");
+      enSegundoPlano(pasarTareasAAmbos());
       return project;
     },
     async guardarProyectoCompleto(p){
       setProject(p);
+      // Una obra nueva o importada de antes del cambio también arranca en Ambos.
+      if(!project.settings.tareasEnAmbos){
+        project.tasks.forEach(t=>{t.owner="Ambos";});
+        project.settings={...project.settings,tareasEnAmbos:true};
+      }
       await adapter.guardarProyectoCompleto(project).catch(fail);
       markSaved(mode==="firebase"?"Sincronizado":"Guardado local");
     },

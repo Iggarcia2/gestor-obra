@@ -58,6 +58,7 @@ button{cursor:pointer}
 .badge.progress{background:var(--blue-bg);color:var(--blue)}.badge.blocked{background:var(--danger-bg);color:var(--danger)}
 .badge.review{background:var(--warning-bg);color:var(--warning)}.badge.done{background:#dff3e7;color:#17643d}
 .badge.na{background:#f2f4f7;color:#667085}.badge.purchase{background:#f4ebff;color:#6941c6}
+.quick-owner{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 8px;font-size:12px;min-width:84px}
 .quick-status{border:1px solid var(--editable-border);background:var(--editable);border-radius:8px;padding:6px 28px 6px 8px;font-size:12px;font-weight:650;min-width:150px}
 .quick-status.status-blocked{background:var(--danger-bg);border-color:#efb5af;color:var(--danger)}
 .quick-status.status-review{background:var(--warning-bg);border-color:#efd38c;color:var(--warning)}
