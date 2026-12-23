@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --config ../firebase.json --project demo-gestor-obra --only firestore,auth \"node --test --test-concurrency=1 reglas.test.mjs e2e.test.mjs\"",
+    "test": "firebase emulators:exec --config ../firebase.json --project demo-gestor-obra --only firestore,auth \"node --test --test-concurrency=1 reglas.test.mjs e2e.test.mjs local.test.mjs\"",
+    "test:local": "node --test local.test.mjs",
     "test:reglas": "firebase emulators:exec --config ../firebase.json --project demo-gestor-obra --only firestore \"node --test reglas.test.mjs\""
   },
   "devDependencies": {

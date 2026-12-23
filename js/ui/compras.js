@@ -23,11 +23,11 @@ async function updatePurchase(id,k,v){
  const campos={[k]:value};
  const preview={...p,...campos};
  campos.startDate=purchaseStartDate(preview);
- await Repositorio.actualizarCompra(id,campos);
+ enSegundoPlano(Repositorio.actualizarCompra(id,campos));
  renderDashboard();renderPurchases();
 }
 async function newPurchase(){
  const id=uid();
  const p={id,displayId:shortRecordId("C",id),item:"Nueva compra",package:project.packages[0]?.name||"",type:"Material",neededDate:"",leadDays:"",bufferDays:"",startDate:"",status:"A definir",owner:"Juan",arrived:"No",comment:""};
- await Repositorio.crearCompra(p);renderPurchases();
+ enSegundoPlano(Repositorio.crearCompra(p));renderPurchases();
 }

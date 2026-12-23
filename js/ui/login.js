@@ -93,6 +93,20 @@ function mostrarLogin(acciones,estado={}){
   }
 }
 
+// Firebase está activado pero no cargó: se avisa en lugar de abrir datos locales.
+function mostrarSinConexion(){
+  const el=document.createElement("div");
+  el.id="sinConexion";
+  el.className="login-overlay";
+  el.innerHTML=`
+    <div class="login-card" role="alertdialog" aria-labelledby="sinConexionTitulo">
+      <h2 id="sinConexionTitulo">No pudimos conectar con tus obras</h2>
+      <p>No cargó la conexión con Firebase, así que no se muestran datos. Revisá internet o si un bloqueador está frenando gstatic.com, y volvé a intentar.</p>
+      <div class="login-actions"><button class="btn primary" onclick="location.reload()">Reintentar</button></div>
+    </div>`;
+  document.body.appendChild(el);
+}
+
 function ocultarLogin(){$("#loginOverlay")?.remove();}
 
 function renderSesion(){

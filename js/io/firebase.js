@@ -16,6 +16,11 @@ window.FirebaseRepositorio = (()=>{
     const c=cfg();
     return !!(c.enabled && c.config?.projectId && c.config?.apiKey && window.firebase?.initializeApp && window.firebase?.auth);
   }
+  // Firebase está activado en la configuración, pero sus archivos no cargaron.
+  function faltaSdk(){
+    const c=cfg();
+    return !!(c.enabled && c.config?.projectId && c.config?.apiKey) && !estaConfigurado();
+  }
   function emailNormalizado(email){return String(email||"").trim().toLowerCase();}
   function miEmail(){return emailNormalizado(user?.email);}
 
@@ -185,7 +190,7 @@ window.FirebaseRepositorio = (()=>{
     unsubscribers.push(obraRef(id).collection("tareas").onSnapshot(s=>{
       if(project?.project?.id!==id)return;
       applyChanges(project.tasks,s);
-      project.tasks.sort((a,b)=>String(taskDisplayId(a)).localeCompare(String(taskDisplayId(b)),"es",{numeric:true}));
+      ordenarTareas(project.tasks);
       renderDashboard();renderTasks();
     },errorListener));
     unsubscribers.push(obraRef(id).collection("compras").onSnapshot(s=>{
@@ -256,8 +261,9 @@ window.FirebaseRepositorio = (()=>{
   }
 
   return {
-    nombre:"Firebase Firestore",
+    nombre:"Compartido en la nube",
     estaConfigurado,
+    faltaSdk,
     async inicializar(){
       if(!await initSdk())return null;
       await esperarSesion();
@@ -305,6 +311,15 @@ window.FirebaseRepositorio = (()=>{
     async guardarCalculadoras(obraId,value){await configRef(obraId).update({calculators:value});},
     async guardarSettings(obraId,value){await configRef(obraId).update({settings:value});},
     async actualizarTarea(obraId,item,campos){await obraRef(obraId).collection("tareas").doc(item.id).update(campos||item);},
+    async actualizarTareas(obraId,cambios){
+      const lotes=[];
+      for(let i=0;i<cambios.length;i+=400){
+        const batch=db.batch();
+        cambios.slice(i,i+400).forEach(({item,campos})=>batch.update(obraRef(obraId).collection("tareas").doc(item.id),campos));
+        lotes.push(batch.commit());
+      }
+      await Promise.all(lotes);
+    },
     async crearTarea(obraId,item){const d={...item};delete d.id;await obraRef(obraId).collection("tareas").doc(item.id).set(d);},
     async eliminarTarea(obraId,id){await obraRef(obraId).collection("tareas").doc(id).delete();},
     async actualizarCompra(obraId,item,campos){await obraRef(obraId).collection("compras").doc(item.id).update(campos||item);},

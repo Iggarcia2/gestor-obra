@@ -61,7 +61,7 @@ const RepositorioLocal = (()=>{
       project:meta,
       config:scan(k(obraId,"config")+".").sort((a,b)=>(a.order??999)-(b.order??999)).map(stripOrder),
       packages:scan(k(obraId,"packages")+".").sort((a,b)=>(a.order??999)-(b.order??999)).map(stripOrder),
-      tasks:scan(k(obraId,"tasks")+".").sort((a,b)=>String(taskDisplayId(a)).localeCompare(String(taskDisplayId(b)),"es",{numeric:true})),
+      tasks:scan(k(obraId,"tasks")+"."),
       purchases:scan(k(obraId,"purchases")+".").sort((a,b)=>String(purchaseDisplayId(a)).localeCompare(String(purchaseDisplayId(b)),"es",{numeric:true})),
       comments:scan(k(obraId,"comments")+"."),
       coefficients:scan(k(obraId,"coefficients")+".").sort((a,b)=>(a.order??999)-(b.order??999)).map(stripOrder),
@@ -80,7 +80,7 @@ const RepositorioLocal = (()=>{
     }catch(e){ console.warn("No se pudo migrar localStorage V0.3",e); return null; }
   }
   return {
-    nombre:"localStorage particionado",
+    nombre:"Solo en este equipo",
     async inicializar(){
       const migrated=migrarLegacy();
       if(migrated)return migrated;
@@ -115,6 +115,7 @@ const RepositorioLocal = (()=>{
     async guardarCalculadoras(obraId,value){setJson(k(obraId,"calculators"),value);},
     async guardarSettings(obraId,value){setJson(k(obraId,"settings"),value);},
     async actualizarTarea(obraId,item){setJson(k(obraId,"tasks",item.id),item);},
+    async actualizarTareas(obraId,cambios){cambios.forEach(({item})=>setJson(k(obraId,"tasks",item.id),item));},
     async crearTarea(obraId,item){setJson(k(obraId,"tasks",item.id),item);},
     async eliminarTarea(obraId,id){localStorage.removeItem(k(obraId,"tasks",id));},
     async actualizarCompra(obraId,item){setJson(k(obraId,"purchases",item.id),item);},
@@ -130,19 +131,40 @@ window.Repositorio = (()=>{
 
   function obraId(){return project?.project?.id;}
   function fail(err){console.error(err);toast("Error de persistencia: "+err.message);throw err;}
+  // `updatedAt` solo ordena la lista de obras: en Firestore alcanza con una marca cada
+  // 30 segundos, y así un cambio común es una sola escritura.
+  let ultimaMarca={id:null,t:0};
   async function touch(){
     if(!project?.project)return;
     project.project.updatedAt=nowISO();
+    if(mode==="firebase"){
+      if(ultimaMarca.id===obraId() && Date.now()-ultimaMarca.t<30000)return;
+      ultimaMarca={id:obraId(),t:Date.now()};
+    }
     await adapter.actualizarMeta(obraId(),{updatedAt:project.project.updatedAt});
   }
+  let pendientes=0;
+  function guardado(){if(!pendientes)markSaved(mode==="firebase"?"Sincronizado":"Guardado local");}
   async function persistAndTouch(fn){
-    await fn();
-    await touch();
-    markSaved(mode==="firebase"?"Sincronizado":"Guardado local");
+    pendientes++;
+    let ok=false;
+    try{
+      await Promise.all([fn(),touch()]);
+      ok=true;
+    }finally{
+      pendientes--;
+      if(ok)guardado();
+      else{const s=$("#saveState");if(s)s.textContent="No se pudo guardar el último cambio";if(!pendientes)dirty=false;}
+    }
   }
 
   return {
     async inicializar(){
+      // Con Firebase activado nunca se cae en silencio a datos locales: parecería otra obra.
+      if(window.FirebaseRepositorio?.faltaSdk?.()){
+        const err=new Error("No se pudo cargar la conexión con Firebase.");
+        err.code="sin-sdk";throw err;
+      }
       if(window.FirebaseRepositorio?.estaConfigurado?.()){
         adapter=window.FirebaseRepositorio;
         mode="firebase";
@@ -221,8 +243,15 @@ window.Repositorio = (()=>{
       Object.assign(t,campos);markDirty();
       await persistAndTouch(()=>adapter.actualizarTarea(obraId(),t,campos)).catch(fail);
     },
+    // cambios: [{id,campos}]. Se guardan juntos.
+    async actualizarTareas(cambios){
+      const lista=cambios.map(({id,campos})=>({item:project.tasks.find(t=>t.id===id),campos})).filter(x=>x.item);
+      if(!lista.length)return;
+      lista.forEach(({item,campos})=>Object.assign(item,campos));markDirty();
+      await persistAndTouch(()=>adapter.actualizarTareas(obraId(),lista)).catch(fail);
+    },
     async crearTarea(tareaData){
-      project.tasks.push(tareaData);markDirty();
+      project.tasks.push(tareaData);ordenarTareas(project.tasks);markDirty();
       await persistAndTouch(()=>adapter.crearTarea(obraId(),tareaData)).catch(fail);
     },
     async eliminarTarea(id){
@@ -244,6 +273,6 @@ window.Repositorio = (()=>{
       await persistAndTouch(()=>adapter.agregarComentario(obraId(),comentarioData)).catch(fail);
     },
     async guardarSettings(){await persistAndTouch(()=>adapter.guardarSettings(obraId(),project.settings)).catch(fail);},
-    async flush(){await adapter.flush?.();markSaved(mode==="firebase"?"Sincronizado":"Guardado local");}
+    async flush(){await adapter.flush?.();guardado();}
   };
 })();

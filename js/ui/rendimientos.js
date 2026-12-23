@@ -41,5 +41,5 @@ function renderCalculators(){
  </div>`;
 }
 function calcCard(title,rows,result){return`<div class="card calc-card"><h3 class="section-title">${title}</h3>${rows.map(r=>`<div class="calc-row"><span>${r[0]}</span><input type="number" step="any" value="${esc(r[4]??"")}" onchange="updateCalc('${r[2]}','${r[3]}',this.value)"><small>${r[1]}</small></div>`).join("")}<div class="calc-result">${result}</div></div>`;}
-async function updateCalc(group,key,value){await Repositorio.guardarCalculadora(group,key,value);renderCalculators();}
-async function updateCoeff(i,key,value){await Repositorio.guardarCoeficiente(i,key,value);renderCalculators();}
+async function updateCalc(group,key,value){enSegundoPlano(Repositorio.guardarCalculadora(group,key,value));renderCalculators();}
+async function updateCoeff(i,key,value){enSegundoPlano(Repositorio.guardarCoeficiente(i,key,value));renderCalculators();}
