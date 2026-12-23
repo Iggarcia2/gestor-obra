@@ -349,3 +349,34 @@ test("«HºAº» se ve como «hormigón armado» sin cambiar lo guardado", {skip
   await page.click("#modalActions .primary");
   assert.equal(await page.evaluate(x => project.tasks.find(y => y.id === x).package, id), "04 Estructura HºAº");
 });
+
+test("a una obra anterior se le suman una sola vez las compras que faltaban, sin fecha", {skip}, async t => {
+  const page = await abrir(t);
+  await page.evaluate(() => {
+    const id = project.project.id;
+    for (const clave of Object.keys(localStorage)) {
+      if (!clave.includes(id)) continue;
+      if (clave.includes(".purchases.") && !/C-0(0\d|1\d|2[0-7])$/.test(clave)) localStorage.removeItem(clave);
+      if (clave.endsWith(".purchases.C-001")) localStorage.setItem(clave, JSON.stringify({...JSON.parse(localStorage.getItem(clave)), status: "Pedido"}));
+      if (clave.endsWith(".settings")) localStorage.setItem(clave, JSON.stringify({purchaseLookAheadWeeks: 6}));
+    }
+  });
+  await page.reload(); await listo(page);
+  await page.waitForFunction(() => project.purchases.length === 70);
+  assert.deepEqual(await page.evaluate(() => [project.purchases.find(c => c.id === "C-001").status, project.purchases.filter(c => c.neededDate).length]), ["Pedido", 0]);
+  await page.reload(); await listo(page);
+  assert.equal(await page.evaluate(() => new Set(project.purchases.map(c => c.item.toLowerCase())).size), 70);
+});
+
+test("a una compra se le puede cambiar el nombre y el paquete", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "purchases");
+  await page.click("#page-purchases .page-head button");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
+  await page.keyboard.type("Cartel de obra");
+  await page.keyboard.press("Tab");
+  const id = await page.evaluate(() => project.purchases.find(c => c.item === "Cartel de obra").id);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-paquete`, "17 Exteriores");
+  await page.reload(); await listo(page);
+  assert.equal(await page.evaluate(x => project.purchases.find(c => c.id === x).package, id), "17 Exteriores");
+});

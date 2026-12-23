@@ -114,6 +114,10 @@ const RepositorioLocal = (()=>{
     },
     async guardarCalculadoras(obraId,value){setJson(k(obraId,"calculators"),value);},
     async guardarSettings(obraId,value){setJson(k(obraId,"settings"),value);},
+    async crearCompras(obraId,lista,settings){
+      lista.forEach(item=>setJson(k(obraId,"purchases",item.id),item));
+      setJson(k(obraId,"settings"),settings);
+    },
     async actualizarTarea(obraId,item){setJson(k(obraId,"tasks",item.id),item);},
     async actualizarTareas(obraId,cambios,settings){
       cambios.forEach(({item})=>setJson(k(obraId,"tasks",item.id),item));
@@ -171,6 +175,26 @@ window.Repositorio = (()=>{
     await persistAndTouch(()=>adapter.actualizarTareas(obraId(),lista,project.settings)).catch(fail);
   }
 
+  // La lista de compras de la plantilla se completó: se suman las que faltan a las obras
+  // ya creadas. Solo agrega, sin fecha y sin tocar las existentes, una vez por obra.
+  async function completarCompras(){
+    if(!project || project.settings.comprasCompletas)return;
+    // Abierta como archivo, leer la plantilla pide elegirla a mano: ahí no se hace.
+    if(location.protocol==="file:")return;
+    const id=obraId();
+    let plantilla;
+    try{plantilla=await cargarPlantillaObra();}catch(err){console.warn("No se pudo leer la plantilla",err);return;}
+    if(obraId()!==id || project.settings.comprasCompletas)return;
+    const nombre=x=>String(x.item||"").trim().toLowerCase();
+    const ids=new Set(project.purchases.map(x=>x.id)), nombres=new Set(project.purchases.map(nombre));
+    const nuevas=plantilla.purchases.filter(x=>!ids.has(x.id)&&!nombres.has(nombre(x))).map(x=>conNombres({...x,displayId:x.displayId||x.id}));
+    project.settings={...project.settings,comprasCompletas:true};
+    project.purchases.push(...nuevas);markDirty();
+    await persistAndTouch(()=>adapter.crearCompras(id,nuevas,project.settings)).catch(fail);
+  }
+  // Ajustes de una sola vez sobre obras creadas con una versión anterior.
+  function ponerAlDia(){enSegundoPlano(pasarTareasAAmbos());enSegundoPlano(completarCompras());}
+
   return {
     async inicializar(){
       // Con Firebase activado nunca se cae en silencio a datos locales: parecería otra obra.
@@ -183,7 +207,7 @@ window.Repositorio = (()=>{
         mode="firebase";
       }
       const loaded=await adapter.inicializar().catch(fail);
-      if(loaded){setProject(loaded);enSegundoPlano(pasarTareasAAmbos());}
+      if(loaded){setProject(loaded);ponerAlDia();}
       return loaded;
     },
     modo(){return mode;},
@@ -212,7 +236,7 @@ window.Repositorio = (()=>{
       if(!loaded)throw new Error("No se encontró la obra seleccionada.");
       setProject(loaded);
       markSaved(mode==="firebase"?"Sincronizado":"Guardado local");
-      enSegundoPlano(pasarTareasAAmbos());
+      ponerAlDia();
       return project;
     },
     async guardarProyectoCompleto(p){

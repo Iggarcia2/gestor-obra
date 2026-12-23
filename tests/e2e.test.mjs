@@ -10,7 +10,7 @@ import {createRequire} from "node:module";
 import {extname, join, normalize} from "node:path";
 import {fileURLToPath} from "node:url";
 import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
-import {doc, getDoc, getDocs, collection, setDoc} from "firebase/firestore";
+import {doc, getDoc, getDocs, collection, setDoc, deleteDoc} from "firebase/firestore";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -218,6 +218,9 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   await admin(async f => {
     await setDoc(doc(f, "obras", obraA, "config", "general"), {settings: {purchaseLookAheadWeeks: 6}}, {mergeFields: ["settings"]});
     await setDoc(doc(f, "obras", obraA, "tareas", tareaId), {owner: "Vos"}, {merge: true});
+    // Como antes de completar la lista: 27 compras, una ya pedida.
+    for (let n = 28; n <= 70; n++) await deleteDoc(doc(f, "obras", obraA, "compras", `C-0${n}`));
+    await setDoc(doc(f, "obras", obraA, "compras", "C-001"), {status: "Pedido"}, {merge: true});
   });
   await a.reload();
   await esperarSincronizado(a);
@@ -229,6 +232,12 @@ test("flujo completo: registro, seed, edición, compartir y tiempo real", {skip:
   }
   assert.deepEqual(duenos, ["Ambos"]);
   assert.equal(marca, true);
+  const compras = () => admin(f => getDocs(collection(f, "obras", obraA, "compras")).then(s => s.docs.map(d => ({id: d.id, ...d.data()}))));
+  let lista = [];
+  for (let i = 0; i < 50 && lista.length < 70; i++) { lista = await compras(); if (lista.length < 70) await new Promise(r => setTimeout(r, 200)); }
+  assert.equal(lista.length, 70);
+  assert.equal(lista.find(c => c.id === "C-001").status, "Pedido");
+  assert.ok(lista.every(c => !c.neededDate));
 
   // «Nueva obra» se guarda en la nube, y lo que se cambia después queda solo en ella.
   await a.evaluate(() => createNewProject());
