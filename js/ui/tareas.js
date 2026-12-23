@@ -14,7 +14,7 @@ async function updateTaskStatusQuick(id,value){
   const t=project.tasks.find(x=>x.id===id); if(!t)return;
   const campos={status:value};
   if(value==="No aplica") campos.applies="No";
-  else if(t.applies==="No") campos.applies="Sí";
+  else if(t.applies==="No" || value!=="Pendiente") campos.applies="Sí"; // también saca de «A definir»
   if(value==="Terminada ✅" && t.requiresReview==="Sí" && t.reviewed!=="Sí"){
     campos.status="Espera control ⚠️";
     toast("La tarea requiere visto antes de marcarla Terminada.");
@@ -56,7 +56,7 @@ function renderTaskFilters(){
  const opciones={package:["Todos los paquetes",uniqueTask("package")],status:["Todos los estados",STATUSES],owner:["Responsable",uniqueTask("owner")],zone:["Ambiente / zona",uniqueTask("zone")]};
  Object.entries(opciones).forEach(([k,[todos,valores]])=>{
   const sel=$(`[data-filtro="${k}"]`);
-  const html=`<option value="">${todos}</option>`+valores.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  const html=`<option value="">${todos}</option>`+valores.map(v=>`<option value="${esc(v)}">${esc(k==="status"?etiquetaEstado(v):v)}</option>`).join("");
   if(sel.dataset.html!==html){sel.innerHTML=html;sel.dataset.html=html;}
   sel.value=filters[k];
  });
@@ -71,7 +71,7 @@ function renderTaskList(){
  const pages=Math.max(1,Math.ceil(list.length/taskPageSize)); if(taskPage>pages)taskPage=pages;
  const start=(taskPage-1)*taskPageSize; const page=list.slice(start,start+taskPageSize);
  $("#taskList").innerHTML=`
- <div class="table-wrap"><table class="task-table"><thead><tr><th class="col-orden">Orden${page.length?`<button class="insertar" title="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" aria-label="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" onclick="openNewTask('${page[0].id}','antes')">+</button>`:""}</th><th>ID</th><th>Paquete</th><th>Tarea</th><th>Zona</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Control</th><th>¿Lista?</th></tr></thead><tbody>
+ <div class="table-wrap"><table class="task-table"><thead><tr><th class="col-orden">Orden${page.length?`<button class="insertar" title="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" aria-label="Insertar una tarea antes de ${esc(taskDisplayId(page[0]))}" onclick="openNewTask('${page[0].id}','antes')">+</button>`:""}</th><th>ID</th><th>Paquete</th><th>Tarea</th><th>Zona</th><th>Responsable</th><th>Fecha</th><th>Estado</th><th>Control</th><th>¿Se puede hacer?</th></tr></thead><tbody>
  ${page.map((t,i)=>{const r=taskReady(t),n=start+i,cod=esc(taskDisplayId(t));return`<tr class="clickable" data-id="${esc(t.id)}" onclick="openTask('${t.id}')">
   <td class="col-orden" onclick="event.stopPropagation()"><div class="orden">
    <span class="agarre" draggable="true" title="Arrastrar para mover">⠿</span>
@@ -81,7 +81,7 @@ function renderTaskList(){
   </div><button class="insertar" title="Insertar una tarea después de ${cod}" aria-label="Insertar una tarea después de ${cod}" onclick="openNewTask('${t.id}','despues')">+</button></td>
   <td class="cell-intrinsic nowrap"><b>${cod}</b></td><td class="cell-intrinsic">${esc(t.package)}</td><td class="cell-intrinsic">${esc(t.name)}</td>
   <td class="cell-editable">${esc(t.zone||"—")}</td><td class="cell-editable">${esc(t.owner||"—")}</td><td class="cell-editable">${fmtDate(t.targetDate)}</td>
-  <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${STATUSES.map(s=>`<option ${t.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
+  <td class="cell-editable" onclick="event.stopPropagation()"><select class="quick-status ${quickStatusClass(t.status)}" aria-label="Estado de ${cod}" onchange="updateTaskStatusQuick('${t.id}',this.value)">${opcionesEstado(t.status)}</select></td><td class="cell-editable">${t.requiresReview==="Sí"?`⚠️ ${t.reviewed==="Sí"?"Visto":"Pendiente"}`:"—"}</td>
   <td class="cell-computed">${r.ok?'<span class="badge ready">Sí</span>':`<span class="badge pending">No</span>`}</td></tr>`}).join("")||'<tr><td colspan="10" class="empty">No hay resultados.</td></tr>'}
  </tbody></table></div>
  <div class="pagination"><span>Mostrando ${list.length?start+1:0}–${Math.min(start+taskPageSize,list.length)} de ${list.length}</span><div><button onclick="changeTaskPage(-1)">Anterior</button> <span style="padding:0 7px">Página ${taskPage}/${pages}</span> <button onclick="changeTaskPage(1)">Siguiente</button></div></div>`;
@@ -225,7 +225,7 @@ function openTaskForm(t,nueva=false){
 
   <div class="field"><label>Responsable gestión</label>${selectHtml("owner",t.owner||"Juan",["Juan","Vos","Ambos"])}</div>
   <div class="field"><label>Fecha objetivo</label>${inputHtml("targetDate",t.targetDate,"date")}</div>
-  <div class="field"><label>Estado</label>${selectHtml("status",t.status||"Pendiente",STATUSES)}</div>
+  <div class="field"><label>Estado</label><select name="status">${opcionesEstado(t.status||"Pendiente")}</select></div>
 
   <div class="field"><label>Requiere visto</label>${selectHtml("requiresReview",t.requiresReview||"No",YESNO)}</div>
   <div class="field"><label>Visto</label>${selectHtml("reviewed",t.reviewed||"No",YESNO)}</div>
