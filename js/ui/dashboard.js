@@ -21,6 +21,13 @@ function renderDashboard(){
       </div>`;
   const quien=t=>esc([t.owner,t.executor].filter(Boolean).join(" · "));
 
+  const g=gastosDeObra();
+  const fila=(texto,monto,extra="")=>`<div class="gasto-fila ${extra}"><span>${texto}</span><b>${pesos(monto)}</b></div>`;
+  const gastos=`<div class="card pad">
+        <h3 class="section-title">💰 Gastos</h3>
+        ${g.total?`${fila("Compras",g.compras)}${g.contratistas.map(c=>`<button class="gasto-fila" data-contratista="${esc(c.nombre)}" onclick="verGasto(this.dataset.contratista)"><span>${esc(c.nombre||"Sin contratista")} <small>${c.tareas} ${c.tareas===1?"tarea":"tareas"}</small></span><b>${pesos(c.total)}</b></button>`).join("")}${fila("Total",g.total,"total")}`:'<div class="empty">Cargá el monto en cada compra o tarea y acá ves cuánto llevás gastado.</div>'}
+      </div>`;
+
   el.innerHTML=`
   <div class="page-head"><div><h2>Dashboard</h2><p>Qué necesita atención y qué sigue. Tocá un número para ver el detalle.</p></div></div>
   ${avisoPersona()}
@@ -50,6 +57,7 @@ function renderDashboard(){
     </div>
     </div>
     <div class="columna">
+      ${gastos}
       ${lista("🔴 Bloqueos activos","bloqueadas",t=>`${esc(t.blockReason||"Sin motivo cargado")} · ${quien(t)}`,"Sin tareas bloqueadas.")}
       ${lista("⚠️ Controles por dar","controles",t=>quien(t),"Ningún control pendiente.")}
       <div class="card pad">

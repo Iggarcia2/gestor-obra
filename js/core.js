@@ -25,7 +25,7 @@ let taskPageSize = 25;
 let filters = filtrosVacios();
 let templateFallbackResolver = null;
 
-function filtrosVacios(){return {q:"", package:"", status:"", owner:"", zone:"", vista:""};}
+function filtrosVacios(){return {q:"", package:"", status:"", owner:"", zone:"", vista:"", gasto:null};}
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -99,6 +99,47 @@ function verComo(nombre){
 // «HºAº» se muestra escrito completo. Los datos guardados no cambian: el nombre
 // del paquete es la clave con la que se agrupan tareas, compras y pesos.
 const legible = s => String(s??"").replace(/\s*H[º°]\s?A[º°]/g," de hormigón armado");
+
+// Montos en pesos, escritos como acá: 150000, 150.000 o 150.000,50.
+function leerMonto(texto){
+  let s=String(texto??"").replace(/[^\d.,]/g,"");
+  if(s.includes(",")) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,"");
+  const n=Number(s); return s&&Number.isFinite(n)?n:"";
+}
+const montoTexto = v => v===""||v==null ? "" : num(v).toLocaleString("es-AR",{maximumFractionDigits:2});
+const pesos = v => "$ "+num(v).toLocaleString("es-AR",{maximumFractionDigits:2});
+const sumaMontos = lista => lista.reduce((total,x)=>total+num(x.monto),0);
+// Todo lo gastado en la obra: compras y, por contratista, las tareas con monto.
+function gastosDeObra(){
+  const porContratista=new Map();
+  project.tasks.filter(t=>num(t.monto)>0).forEach(t=>{
+    const nombre=t.executor||"", g=porContratista.get(nombre)||{nombre,tareas:0,total:0};
+    g.tareas++; g.total+=num(t.monto); porContratista.set(nombre,g);
+  });
+  const contratistas=[...porContratista.values()].sort((a,b)=>b.total-a.total);
+  const compras=sumaMontos(project.purchases);
+  return {compras,contratistas,total:compras+contratistas.reduce((a,g)=>a+g.total,0)};
+}
+
+// Mientras se escribe en una celda (.anotar) la tabla no se redibuja: al guardar, o cuando
+// llega un cambio de otro equipo, se perdería lo que se está escribiendo.
+const dibujosPendientes = new Set();
+let pulsando = false;
+function escribiendo(contenedor,dibujar){
+  const activo=document.activeElement;
+  if(!activo?.classList.contains("anotar")||!contenedor.contains(activo)) return false;
+  dibujosPendientes.add(dibujar); return true;
+}
+addEventListener("pointerdown",()=>{pulsando=true;},true);
+addEventListener("pointerup",()=>{pulsando=false;},true);
+addEventListener("pointercancel",()=>{pulsando=false;},true);
+addEventListener("focusout",e=>{
+  if(!e.target.classList?.contains("anotar")) return;
+  const dibujar=()=>setTimeout(()=>{for(const f of [...dibujosPendientes]){dibujosPendientes.delete(f);f();}},0);
+  // Si se salió tocando un botón, primero tiene que llegar el clic.
+  if(pulsando) addEventListener("pointerup",dibujar,{once:true}); else dibujar();
+});
 
 function emptyProject(){
   return {
