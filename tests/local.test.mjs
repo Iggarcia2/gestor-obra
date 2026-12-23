@@ -349,3 +349,76 @@ test("«HºAº» se ve como «hormigón armado» sin cambiar lo guardado", {skip
   await page.click("#modalActions .primary");
   assert.equal(await page.evaluate(x => project.tasks.find(y => y.id === x).package, id), "04 Estructura HºAº");
 });
+
+test("a una obra anterior se le suman una sola vez las compras que faltaban, sin fecha", {skip}, async t => {
+  const page = await abrir(t);
+  await page.evaluate(() => {
+    const id = project.project.id;
+    for (const clave of Object.keys(localStorage)) {
+      if (!clave.includes(id)) continue;
+      if (clave.includes(".purchases.") && !/C-0(0\d|1\d|2[0-7])$/.test(clave)) localStorage.removeItem(clave);
+      if (clave.endsWith(".purchases.C-001")) localStorage.setItem(clave, JSON.stringify({...JSON.parse(localStorage.getItem(clave)), status: "Pedido"}));
+      if (clave.endsWith(".settings")) localStorage.setItem(clave, JSON.stringify({purchaseLookAheadWeeks: 6}));
+    }
+  });
+  await page.reload(); await listo(page);
+  await page.waitForFunction(() => project.purchases.length === 70);
+  assert.deepEqual(await page.evaluate(() => [project.purchases.find(c => c.id === "C-001").status, project.purchases.filter(c => c.neededDate).length]), ["Pedido", 0]);
+  await page.reload(); await listo(page);
+  assert.equal(await page.evaluate(() => new Set(project.purchases.map(c => c.item.toLowerCase())).size), 70);
+});
+
+test("a una compra se le puede cambiar el nombre y el paquete", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "purchases");
+  await page.click("#page-purchases .page-head .primary");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
+  await page.keyboard.type("Cartel de obra");
+  await page.keyboard.press("Tab");
+  const id = await page.evaluate(() => project.purchases.find(c => c.item === "Cartel de obra").id);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-paquete`, "17 Exteriores");
+  await page.reload(); await listo(page);
+  assert.equal(await page.evaluate(x => project.purchases.find(c => c.id === x).package, id), "17 Exteriores");
+});
+
+test("las compras tienen cuatro estados y respetan lo guardado antes", {skip}, async t => {
+  const page = await abrir(t);
+  await page.evaluate(() => {
+    const [a, b, c] = project.purchases;
+    Object.assign(a, {status: "En fabricación"});
+    Object.assign(b, {status: "Cotizando", arrived: "Sí"});
+    Object.assign(c, {status: "Cotizando"});
+  });
+  await irA(page, "purchases");
+  await page.evaluate(() => renderPurchases());
+  const estado = id => `#page-purchases tr:has([data-compra="${id}"]) .compra-estado`;
+  const ids = await page.evaluate(() => project.purchases.slice(0, 3).map(p => p.id));
+  assert.deepEqual(await page.$$eval(`${estado(ids[0])} option`, e => e.map(x => x.textContent)), ["A definir", "Pedido / fabricación", "Recibido", "No aplica"]);
+  assert.deepEqual(await Promise.all(ids.map(id => page.inputValue(estado(id)))), ["Pedido", "Recibido", "A definir"]);
+  assert.doesNotMatch(await page.textContent("#page-purchases thead"), /Llegó|Necesario|Plazo|Alerta/);
+  await page.click("#page-purchases .page-head button:has-text('Ver fechas')");
+  assert.match(await page.textContent("#page-purchases thead"), /Necesario.*Plazo.*Alerta.*Estado/);
+  assert.equal(await page.$$eval("#page-purchases tbody tr:first-child td", e => e.length), 9);
+  await page.selectOption(estado(ids[1]), "Pedido");
+  assert.deepEqual(await page.evaluate(id => { const p = project.purchases.find(x => x.id === id); return [p.status, p.arrived]; }, ids[1]), ["Pedido", "No"]);
+});
+
+test("las compras siguen el orden de la obra y se filtran por paquete y estado", {skip}, async t => {
+  const page = await abrir(t);
+  await irA(page, "purchases");
+  const filas = () => page.$$eval("#page-purchases .compra-paquete", e => e.map(x => x.value));
+  const enOrden = async () => { const f = await filas(); assert.deepEqual(f, [...f].sort()); return f; };
+  const total = (await enOrden()).length;
+  const id = await page.$eval("#page-purchases [data-compra]", e => e.dataset.compra);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-paquete`, "17 Exteriores");
+  await enOrden();
+  await page.selectOption('[data-filtro-compra="paquete"]', "17 Exteriores");
+  assert.deepEqual([...new Set(await filas())], ["17 Exteriores"]);
+  await page.selectOption(`#page-purchases tr:has([data-compra="${id}"]) .compra-estado`, "Pedido");
+  await page.selectOption('[data-filtro-compra="estado"]', "Pedido");
+  assert.equal((await filas()).length, 1);
+  await page.click("#page-purchases .page-head .primary");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "Nueva compra");
+  await page.click("#page-purchases .compra-filtros button");
+  assert.equal((await filas()).length, total + 1);
+});

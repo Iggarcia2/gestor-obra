@@ -328,6 +328,12 @@ window.FirebaseRepositorio = (()=>{
       }
       await Promise.all(lotes);
     },
+    async crearCompras(obraId,lista,settings){
+      const batch=db.batch();
+      lista.forEach(item=>{const d={...item};delete d.id;batch.set(obraRef(obraId).collection("compras").doc(item.id),d);});
+      batch.update(configRef(obraId),{settings});
+      await batch.commit();
+    },
     async crearTarea(obraId,item){const d={...item};delete d.id;await obraRef(obraId).collection("tareas").doc(item.id).set(d);},
     async eliminarTarea(obraId,id){await obraRef(obraId).collection("tareas").doc(id).delete();},
     async actualizarCompra(obraId,item,campos){await obraRef(obraId).collection("compras").doc(item.id).update(campos||item);},
